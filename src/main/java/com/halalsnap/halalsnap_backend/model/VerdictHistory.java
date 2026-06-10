@@ -16,7 +16,10 @@ public class VerdictHistory {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Enumerated(EnumType.STRING)
     private ProductStatus previousStatus;
+
+    @Enumerated(EnumType.STRING)
     private ProductStatus newStatus;
 
     @CreationTimestamp
