@@ -21,7 +21,7 @@ public class ProductService {
 
     public Product scanProduct(String barcode) {
         Optional<Product> existingProduct = productRepository.findByBarcode(barcode);
-        return existingProduct.orElse(fetchFromOpenFoodFacts(barcode));
+        return existingProduct.orElseGet(() -> fetchFromOpenFoodFacts(barcode));
     }
 
     private Product fetchFromOpenFoodFacts(String barcode) {
