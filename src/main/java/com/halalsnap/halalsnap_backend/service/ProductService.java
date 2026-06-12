@@ -1,5 +1,6 @@
 package com.halalsnap.halalsnap_backend.service;
 
+import com.halalsnap.halalsnap_backend.dto.AiAnalysisResponse;
 import com.halalsnap.halalsnap_backend.dto.OpenFoodFactsResponse;
 import com.halalsnap.halalsnap_backend.model.Product;
 import com.halalsnap.halalsnap_backend.model.ProductStatus;
@@ -7,6 +8,7 @@ import com.halalsnap.halalsnap_backend.repository.ProductRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -34,14 +36,34 @@ public class ProductService {
 
         if (response == null || response.getProduct() == null) {
             return null;
-        } else {
-            Product product = new Product();
-            product.setBarcode(barcode);
-            product.setName(response.getProduct().getProductName());
-            product.setCompany(response.getProduct().getBrands());
-            product.setIngredients(response.getProduct().getIngredientsText());
-            product.setStatus(ProductStatus.UNKNOWN);
-            return productRepository.save(product);
         }
+
+        Product product = new Product();
+        product.setBarcode(barcode);
+        product.setName(response.getProduct().getProductName());
+        product.setCompany(response.getProduct().getBrands());
+        product.setIngredients(response.getProduct().getIngredientsText());
+        product.setStatus(ProductStatus.UNKNOWN);
+
+        Product saved = productRepository.save(product);
+
+        if (saved.getIngredients() != null && !saved.getIngredients().isEmpty()) {
+            try {
+                AiAnalysisResponse analysis = restClient.post()
+                        .uri("http://localhost:8000/analyze")
+                        .body(Map.of("ingredients", saved.getIngredients()))
+                        .retrieve()
+                        .body(AiAnalysisResponse.class);
+
+                if (analysis != null) {
+                    saved.setStatus(ProductStatus.valueOf(analysis.getVerdict()));
+                    saved = productRepository.save(saved);
+                }
+            } catch (Exception e) {
+                System.err.println("AI service error: " + e.getMessage());
+            }
+        }
+
+        return saved;
     }
 }
