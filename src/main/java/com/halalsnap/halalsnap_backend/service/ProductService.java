@@ -1,13 +1,19 @@
 package com.halalsnap.halalsnap_backend.service;
 
 import com.halalsnap.halalsnap_backend.dto.AiAnalysisResponse;
+import com.halalsnap.halalsnap_backend.dto.EmailDraftRequest;
+import com.halalsnap.halalsnap_backend.dto.EmailDraftResponse;
 import com.halalsnap.halalsnap_backend.dto.OpenFoodFactsResponse;
+import com.halalsnap.halalsnap_backend.model.EmailType;
+import com.halalsnap.halalsnap_backend.model.ManufacturerEmail;
 import com.halalsnap.halalsnap_backend.model.Product;
 import com.halalsnap.halalsnap_backend.model.ProductStatus;
+import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.Optional;
 
@@ -15,10 +21,14 @@ import java.util.Optional;
 public class ProductService {
     private final ProductRepository productRepository;
     private final RestClient restClient;
+    private final EmailService emailService;
+    private final ManufacturerEmailRepository emailRepository;
 
-    public ProductService(ProductRepository productRepository) {
+    public ProductService(ProductRepository productRepository, ManufacturerEmailRepository emailRepository, EmailService emailService) {
         this.productRepository = productRepository;
+        this.emailRepository = emailRepository;
         this.restClient = RestClient.create();
+        this.emailService = emailService;
     }
 
     public Product scanProduct(String barcode) {
@@ -58,6 +68,36 @@ public class ProductService {
                 if (analysis != null) {
                     saved.setStatus(ProductStatus.valueOf(analysis.getVerdict()));
                     saved = productRepository.save(saved);
+
+                    if (saved.getStatus() == ProductStatus.DOUBTFUL && saved.getManufacturerEmail() != null) {
+                        EmailDraftRequest draftRequest = new EmailDraftRequest(
+                                saved.getName(),
+                                saved.getCompany(),
+                                analysis.getFlaggedIngredients()
+                        );
+
+                        EmailDraftResponse draftResponse = restClient.post()
+                                .uri("http://localhost:8000/draft-email")
+                                .body(draftRequest)
+                                .retrieve()
+                                .body(EmailDraftResponse.class);
+
+                        if (draftResponse != null) {
+                            emailService.sendEmail(
+                                    saved.getManufacturerEmail(),
+                                    "Halal Status Inquiry - " + saved.getName(),
+                                    draftResponse.getEmailBody()
+                            );
+
+                            ManufacturerEmail emailRecord = new ManufacturerEmail();
+                            emailRecord.setProduct(saved);
+                            emailRecord.setEmailType(EmailType.OUTGOING);
+                            emailRecord.setSubject("Halal Status Inquiry - " + saved.getName());
+                            emailRecord.setBody(draftResponse.getEmailBody());
+                            emailRecord.setSentAt(LocalDateTime.now());
+                            emailRepository.save(emailRecord);
+                        }
+                    }
                 }
             } catch (Exception e) {
                 System.err.println("AI service error: " + e.getMessage());

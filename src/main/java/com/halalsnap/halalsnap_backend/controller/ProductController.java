@@ -1,20 +1,37 @@
 package com.halalsnap.halalsnap_backend.controller;
 
+import com.halalsnap.halalsnap_backend.dto.EmailDraftRequest;
+import com.halalsnap.halalsnap_backend.dto.EmailDraftResponse;
+import com.halalsnap.halalsnap_backend.model.EmailType;
+import com.halalsnap.halalsnap_backend.model.ManufacturerEmail;
 import com.halalsnap.halalsnap_backend.model.Product;
+import com.halalsnap.halalsnap_backend.model.ProductStatus;
+import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
+import com.halalsnap.halalsnap_backend.repository.ProductRepository;
+import com.halalsnap.halalsnap_backend.service.EmailService;
 import com.halalsnap.halalsnap_backend.service.ProductService;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.client.RestClient;
+
+import java.time.LocalDateTime;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/products")
 public class ProductController {
     private final ProductService productService;
+    private final ProductRepository productRepository;
+    private final EmailService emailService;
+    private final ManufacturerEmailRepository manufacturerEmailRepository;
+    private final RestClient restClient = RestClient.create();
 
-    public ProductController(ProductService productService) {
+    public ProductController(ProductService productService, ProductRepository productRepository,
+                             EmailService emailService, ManufacturerEmailRepository manufacturerEmailRepository) {
         this.productService = productService;
+        this.productRepository = productRepository;
+        this.emailService = emailService;
+        this.manufacturerEmailRepository = manufacturerEmailRepository;
     }
 
     @GetMapping("/scan/{barcode}")
@@ -24,5 +41,60 @@ public class ProductController {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.ok(product);
+    }
+
+    @PatchMapping("/{productId}/manufacturer-email")
+    public ResponseEntity<String> updateManufacturerEmail(
+            @PathVariable Long productId,
+            @RequestParam String email) {
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new RuntimeException("Product not found"));
+        product.setManufacturerEmail(email);
+        productRepository.save(product);
+        return ResponseEntity.ok("Manufacturer email updated");
+    }
+
+    @PostMapping("/{productId}/send-manufacturer-email")
+    public ResponseEntity<String> sendManufacturerEmail(@PathVariable Long productId) {
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new RuntimeException("Product not found"));
+
+        if (product.getManufacturerEmail() == null) {
+            return ResponseEntity.badRequest().body("No manufacturer email set for this product");
+        }
+
+        if (product.getStatus() != ProductStatus.DOUBTFUL) {
+            return ResponseEntity.badRequest().body("Product is not DOUBTFUL");
+        }
+
+        EmailDraftRequest draftRequest = new EmailDraftRequest(
+                product.getName(),
+                product.getCompany(),
+                List.of("ingredients requiring clarification")
+        );
+
+        EmailDraftResponse draftResponse = restClient.post()
+                .uri("http://localhost:8000/draft-email")
+                .body(draftRequest)
+                .retrieve()
+                .body(EmailDraftResponse.class);
+
+        if (draftResponse != null) {
+            emailService.sendEmail(
+                    product.getManufacturerEmail(),
+                    "Halal Status Inquiry - " + product.getName(),
+                    draftResponse.getEmailBody()
+            );
+
+            ManufacturerEmail emailRecord = new ManufacturerEmail();
+            emailRecord.setProduct(product);
+            emailRecord.setEmailType(EmailType.OUTGOING);
+            emailRecord.setSubject("Halal Status Inquiry - " + product.getName());
+            emailRecord.setBody(draftResponse.getEmailBody());
+            emailRecord.setSentAt(LocalDateTime.now());
+            manufacturerEmailRepository.save(emailRecord);
+        }
+
+        return ResponseEntity.ok("Manufacturer email sent");
     }
 }
