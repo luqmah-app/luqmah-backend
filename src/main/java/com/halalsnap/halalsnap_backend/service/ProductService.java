@@ -54,6 +54,7 @@ public class ProductService {
         product.setCompany(response.getProduct().getBrands());
         product.setIngredients(response.getProduct().getIngredientsText());
         product.setStatus(ProductStatus.UNKNOWN);
+        product.setExpiresAt(LocalDateTime.now().plusMonths(2));
 
         Product saved = productRepository.save(product);
 
