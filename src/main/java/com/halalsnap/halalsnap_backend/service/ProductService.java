@@ -70,7 +70,12 @@ public class ProductService {
                     saved.setStatus(ProductStatus.valueOf(analysis.getVerdict()));
                     saved = productRepository.save(saved);
 
-                    if (saved.getStatus() == ProductStatus.DOUBTFUL && saved.getManufacturerEmail() != null) {
+                    boolean emailAlreadySent = emailRepository.existsByProductAndEmailType(saved, EmailType.OUTGOING);
+
+                    if (saved.getStatus() == ProductStatus.DOUBTFUL
+                            && saved.getManufacturerEmail() != null
+                            && !emailAlreadySent) {
+
                         EmailDraftRequest draftRequest = new EmailDraftRequest(
                                 saved.getName(),
                                 saved.getCompany(),

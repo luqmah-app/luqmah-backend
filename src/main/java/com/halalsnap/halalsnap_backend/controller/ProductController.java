@@ -67,6 +67,10 @@ public class ProductController {
             return ResponseEntity.badRequest().body("Product is not DOUBTFUL");
         }
 
+        if (manufacturerEmailRepository.existsByProductAndEmailType(product, EmailType.OUTGOING)) {
+            return ResponseEntity.badRequest().body("Manufacturer has already been contacted for this product");
+        }
+
         EmailDraftRequest draftRequest = new EmailDraftRequest(
                 product.getName(),
                 product.getCompany(),
