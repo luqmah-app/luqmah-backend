@@ -34,6 +34,13 @@ public class ProductController {
         this.manufacturerEmailRepository = manufacturerEmailRepository;
     }
 
+    @GetMapping("/{id}")
+    public ResponseEntity<Product> getById(@PathVariable Long id) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Product not found"));
+        return ResponseEntity.ok(product);
+    }
+
     @GetMapping("/scan/{barcode}")
     public ResponseEntity<Product> scan(@PathVariable String barcode) {
         Product product = productService.scanProduct(barcode);
