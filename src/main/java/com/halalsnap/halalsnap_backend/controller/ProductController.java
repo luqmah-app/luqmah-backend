@@ -50,6 +50,15 @@ public class ProductController {
         return ResponseEntity.ok(product);
     }
 
+    @GetMapping("/search")
+    public ResponseEntity<List<Product>> search(@RequestParam String query) {
+        List<Product> results = productRepository
+                .findByNameContainingIgnoreCaseOrCompanyContainingIgnoreCaseOrBarcodeContaining(
+                        query, query, query
+                );
+        return ResponseEntity.ok(results);
+    }
+
     @PatchMapping("/{productId}/manufacturer-email")
     public ResponseEntity<String> updateManufacturerEmail(
             @PathVariable Long productId,

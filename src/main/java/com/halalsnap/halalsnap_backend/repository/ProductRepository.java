@@ -13,4 +13,9 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     Optional<Product> findByBarcode(String barcode);
 
     List<Product> findByExpiresAtBeforeAndStatusNot(LocalDateTime date, ProductStatus status);
+
+    List<Product> findByNameContainingIgnoreCaseOrCompanyContainingIgnoreCaseOrBarcodeContaining(
+            String name, String company, String barcode
+    );
+
 }
