@@ -25,15 +25,15 @@ public class AuthService {
         this.jwtService = jwtService;
     }
 
-     public AuthResponse register(AuthRequest authRequest) {
+    public AuthResponse register(AuthRequest authRequest) {
         AppUser user = new AppUser();
         user.setEmail(authRequest.getEmail());
         user.setPassword(passwordEncoder.encode(authRequest.getPassword()));
         user.setRole(USER);
         appUserRepository.save(user);
-        String token = jwtService.generateToken(user.getEmail());
+        String token = jwtService.generateToken(user.getEmail(), user.getRole().name());
         return new AuthResponse(token);
-     }
+    }
 
     public AuthResponse login(AuthRequest request) {
         authenticationManager.authenticate(
@@ -41,7 +41,7 @@ public class AuthService {
         );
         AppUser user = appUserRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> new RuntimeException("User not found"));
-        String token = jwtService.generateToken(user.getEmail());
+        String token = jwtService.generateToken(user.getEmail(), user.getRole().name());
         return new AuthResponse(token);
     }
 }
