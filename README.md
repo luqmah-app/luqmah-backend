@@ -1,4 +1,4 @@
-﻿# 🌙 Halal-Snap Backend
+﻿# 🌙 HalalSnap Backend
 
 Spring Boot REST API for HalalSnap — a halal food ingredient scanner that uses AI to verify product halal status.
 
