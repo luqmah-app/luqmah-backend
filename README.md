@@ -8,10 +8,9 @@ Spring Boot REST API for HalalSnap — a halal food ingredient scanner that uses
 
 - Java 17
 - Spring Boot 4.x
-- PostgreSQL (via Docker)
-- Spring Security + JWT
+- PostgreSQL
+- Spring Security + Supabase JWT verification (JWKS)
 - SendGrid (email)
-- Docker Compose
 
 ---
 
@@ -19,10 +18,11 @@ Spring Boot REST API for HalalSnap — a halal food ingredient scanner that uses
 
 - Java 17+
 - Maven
-- Docker Desktop
-- IntelliJ IDEA (recommended)
+- A reachable PostgreSQL instance (a Supabase project's Postgres, or your own — any Postgres works, since JWT verification only needs the Supabase project's public JWKS endpoint, not its database)
 - A SendGrid account with an API key
 - A verified SendGrid sender email
+
+For local development against an isolated database instead of a shared one, run Postgres yourself (`docker run` or `podman run` with the `postgres` image) and point `SUPABASE_DB_URL` at it — the app doesn't need the database to actually be Supabase-hosted, only the JWKS URL needs to point at your real Supabase project so real frontend-issued tokens verify correctly.
 
 ---
 
@@ -31,42 +31,42 @@ Spring Boot REST API for HalalSnap — a halal food ingredient scanner that uses
 ### 1. Clone the repo
 
 ```bash
-git clone git@github.com:Muslims-Who-Code/halalsnap-backend.git
-cd halalsnap-backend
+git clone git@github.com:Muslims-Who-Code/HalalSnap-Backend.git
+cd HalalSnap-Backend
 ```
 
-### 2. Start Docker Desktop
-
-Make sure Docker Desktop is running before starting the app. Spring Boot will automatically start the PostgreSQL container via Docker Compose.
-
-### 3. Set environment variables
-
-In IntelliJ, go to **Run > Edit Configurations > Environment Variables** and add:
+### 2. Set environment variables
 
 | Variable | Description |
 |---|---|
-| `JWT_SECRET` | Base64-encoded secret key for signing JWT tokens |
-| `JWT_EXPIRATION` | Token expiry in milliseconds (e.g. `86400000` for 24 hours) |
+| `SUPABASE_DB_URL` | JDBC URL for your Postgres instance, e.g. `jdbc:postgresql://localhost:5432/halalsnap` |
+| `SUPABASE_DB_USER` | Database user |
+| `SUPABASE_DB_PASSWORD` | Database password |
+| `SUPABASE_JWT_SECRET` | Currently unused by the app (JWT verification uses the JWKS URL below instead) — set to any value |
 | `SENDGRID_API_KEY` | Your SendGrid API key |
 | `SENDGRID_FROM_EMAIL` | Your verified SendGrid sender email |
 
-### 4. Run the app
+The Supabase project's JWKS URL is hardcoded in `application.properties` (`supabase.jwks.url`) rather than being an env var — update it there if you're pointing at a different Supabase project.
 
-Run `HalalsnapBackendApplication.java` from IntelliJ. The app starts on **port 8080**.
+### 3. Run the app
 
-The database tables are created automatically on first run.
+```bash
+./mvnw spring-boot:run
+```
+
+The app starts on **port 8080**. Database tables are created/updated automatically on startup (`spring.jpa.hibernate.ddl-auto=update`).
 
 ---
 
 ## 🔐 Authentication
 
-Most endpoints require a Bearer token in the `Authorization` header.
+Auth is handled by Supabase, not this API — there's no register/login endpoint here. The flow:
 
-To get a token:
-1. Register a user via `POST /api/auth/register`
-2. Login via `POST /api/auth/login`
-3. Copy the `token` from the response
-4. Add `Authorization: Bearer <token>` to all authenticated requests
+1. The client signs up/logs in directly against Supabase (`supabase.auth.signUp` / `signInWithPassword`), getting a Supabase-issued JWT
+2. The client `POST`s that token to `/api/auth/sync`, which verifies it against Supabase's JWKS endpoint and creates (or fetches) a matching `AppUser` row — new users default to the `USER` role
+3. The client sends that same token as `Authorization: Bearer <token>` on every authenticated request; `JwtFilter` verifies it and loads the caller's real role from the `AppUser` table for authorization
+
+There's currently no endpoint to promote a user to `ADMIN`/`SCHOLAR` — do it directly in the database (`UPDATE app_users SET role = 'ADMIN' WHERE email = '...'`). Role changes take effect on the next request; no new token is needed since role is looked up fresh from the database each time, not baked into the JWT.
 
 ---
 
@@ -74,48 +74,23 @@ To get a token:
 
 ### 👤 Auth
 
-#### `POST /api/auth/register`
-Register a new user. All new users are assigned the `USER` role by default.
+#### `POST /api/auth/sync`
+Verifies the Supabase-issued token and creates the caller's `AppUser` row if one doesn't exist yet. Call this once right after a client-side Supabase sign up/sign in.
 
-**Request body:**
-```json
-{
-  "email": "user@example.com",
-  "password": "yourpassword"
-}
-```
+**🔒 Auth:** Required (a valid Supabase JWT)
 
 **Response:**
 ```json
 {
-  "token": "eyJhbGci..."
-}
-```
-
----
-
-#### `POST /api/auth/login`
-Login and get a JWT token.
-
-**Request body:**
-```json
-{
   "email": "user@example.com",
-  "password": "yourpassword"
-}
-```
-
-**Response:**
-```json
-{
-  "token": "eyJhbGci..."
+  "role": "USER"
 }
 ```
 
 ---
 
 #### `GET /api/auth/me`
-Get the current user's email and role.
+Get the current user's email and role, from the `AppUser` table (not from the JWT's own claims).
 
 **🔒 Auth:** Required
 
@@ -193,7 +168,7 @@ Get the current user's scan history (products they've scanned before), most rece
 #### `PATCH /api/products/{productId}/manufacturer-email?email={email}`
 Set or update the manufacturer's contact email for a product.
 
-**🔒 Auth:** Required
+**🔒 Auth:** Required (ADMIN or SCHOLAR role)
 
 **Example:** `PATCH /api/products/1/manufacturer-email?email=contact@ferrero.com`
 
@@ -204,7 +179,7 @@ Set or update the manufacturer's contact email for a product.
 #### `POST /api/products/{productId}/send-manufacturer-email`
 Triggers an AI-drafted outreach email to the manufacturer asking about ingredient sources. Only works if the product is DOUBTFUL, has a manufacturer email set, and hasn't already been contacted.
 
-**🔒 Auth:** Required
+**🔒 Auth:** Required (ADMIN or SCHOLAR role)
 
 **Example:** `POST /api/products/1/send-manufacturer-email`
 
@@ -266,8 +241,8 @@ Possible values for `newStatus`: `HALAL`, `HARAM`, `DOUBTFUL`, `UNKNOWN`
 |---|---|---|
 | `id` | Long | Auto-generated ID |
 | `email` | String | Unique email address |
-| `password` | String | Bcrypt-hashed password |
-| `role` | Enum | `USER`, `ADMIN`, `SCHOLAR` |
+| `password` | String | Unused placeholder (`"supabase-managed"`) — Supabase owns the real credential, this API never sees it |
+| `role` | Enum | `USER`, `ADMIN`, `SCHOLAR` — set manually in the database, no promotion endpoint yet |
 
 ---
 
@@ -276,5 +251,5 @@ Possible values for `newStatus`: `HALAL`, `HARAM`, `DOUBTFUL`, `UNKNOWN`
 - All endpoints are at `http://localhost:8080` in development
 - CORS is currently configured for `http://localhost:3000` — you'll need to add your mobile app's origin or use `*` during development
 - The scan endpoint is public (no token needed), but send a token to record scan history
-- Tokens expire after 24 hours — re-login to get a new one
+- Tokens are Supabase-issued; expiry and refresh are governed by your Supabase project's session settings, not this API
 - The AI service (`halalsnap-ai`) must be running on port 8000 for scan and manufacturer outreach to work
