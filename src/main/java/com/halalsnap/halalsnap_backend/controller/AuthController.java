@@ -2,7 +2,6 @@ package com.halalsnap.halalsnap_backend.controller;
 
 import com.halalsnap.halalsnap_backend.model.AppUser;
 import com.halalsnap.halalsnap_backend.service.AuthService;
-import com.halalsnap.halalsnap_backend.service.JwtService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -12,11 +11,9 @@ import java.util.Map;
 @RequestMapping("/api/auth")
 public class AuthController {
     private final AuthService authService;
-    private final JwtService jwtService;
 
-    public AuthController(AuthService authService, JwtService jwtService) {
+    public AuthController(AuthService authService) {
         this.authService = authService;
-        this.jwtService = jwtService;
     }
 
     @PostMapping("/sync")
@@ -29,8 +26,7 @@ public class AuthController {
     @GetMapping("/me")
     public ResponseEntity<Map<String, String>> me(@RequestHeader("Authorization") String authHeader) {
         String token = authHeader.substring(7);
-        String email = jwtService.extractUsername(token);
-        String role = jwtService.extractRole(token);
-        return ResponseEntity.ok(Map.of("email", email, "role", role));
+        AppUser user = authService.getOrCreateUser(token);
+        return ResponseEntity.ok(Map.of("email", user.getEmail(), "role", user.getRole().name()));
     }
 }

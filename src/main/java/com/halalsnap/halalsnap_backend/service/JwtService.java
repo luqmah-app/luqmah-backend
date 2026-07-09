@@ -32,15 +32,6 @@ public class JwtService {
         }
     }
 
-    public String extractRole(String token) {
-        try {
-            SignedJWT signedJWT = SignedJWT.parse(token);
-            return signedJWT.getJWTClaimsSet().getStringClaim("role");
-        } catch (Exception e) {
-            throw new RuntimeException("Could not extract role: " + e.getMessage());
-        }
-    }
-
     public boolean isTokenValid(String token, String username) {
         try {
             SignedJWT signedJWT = SignedJWT.parse(token);
