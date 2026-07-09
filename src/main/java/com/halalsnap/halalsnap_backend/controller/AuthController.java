@@ -1,7 +1,6 @@
 package com.halalsnap.halalsnap_backend.controller;
 
-import com.halalsnap.halalsnap_backend.dto.AuthRequest;
-import com.halalsnap.halalsnap_backend.dto.AuthResponse;
+import com.halalsnap.halalsnap_backend.model.AppUser;
 import com.halalsnap.halalsnap_backend.service.AuthService;
 import com.halalsnap.halalsnap_backend.service.JwtService;
 import org.springframework.http.ResponseEntity;
@@ -20,14 +19,11 @@ public class AuthController {
         this.jwtService = jwtService;
     }
 
-    @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@RequestBody AuthRequest request) {
-        return ResponseEntity.ok(authService.register(request));
-    }
-
-    @PostMapping("/login")
-    public ResponseEntity<AuthResponse> login(@RequestBody AuthRequest request) {
-        return ResponseEntity.ok(authService.login(request));
+    @PostMapping("/sync")
+    public ResponseEntity<Map<String, String>> sync(@RequestHeader("Authorization") String authHeader) {
+        String token = authHeader.substring(7);
+        AppUser user = authService.getOrCreateUser(token);
+        return ResponseEntity.ok(Map.of("email", user.getEmail(), "role", user.getRole().name()));
     }
 
     @GetMapping("/me")
