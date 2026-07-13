@@ -15,6 +15,7 @@ import com.halalsnap.halalsnap_backend.repository.ScanHistoryRepository;
 import com.halalsnap.halalsnap_backend.service.EmailService;
 import com.halalsnap.halalsnap_backend.service.JwtService;
 import com.halalsnap.halalsnap_backend.service.ProductService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.client.RestClient;
@@ -34,6 +35,9 @@ public class ProductController {
     private final AppUserRepository appUserRepository;
     private final JwtService jwtService;
     private final RestClient restClient = RestClient.create();
+
+    @Value("${ai.service.url}")
+    private String aiServiceUrl;
 
     public ProductController(ProductService productService, ProductRepository productRepository,
                              EmailService emailService, ManufacturerEmailRepository manufacturerEmailRepository,
@@ -145,7 +149,7 @@ public class ProductController {
         );
 
         EmailDraftResponse draftResponse = restClient.post()
-                .uri("http://localhost:8000/draft-email")
+                .uri(aiServiceUrl + "/draft-email")
                 .body(draftRequest)
                 .retrieve()
                 .body(EmailDraftResponse.class);

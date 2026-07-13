@@ -10,6 +10,7 @@ import com.halalsnap.halalsnap_backend.model.Product;
 import com.halalsnap.halalsnap_backend.model.ProductStatus;
 import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -23,6 +24,9 @@ public class ProductService {
     private final RestClient restClient;
     private final EmailService emailService;
     private final ManufacturerEmailRepository emailRepository;
+
+    @Value("${ai.service.url}")
+    private String aiServiceUrl;
 
     public ProductService(ProductRepository productRepository, ManufacturerEmailRepository emailRepository, EmailService emailService) {
         this.productRepository = productRepository;
@@ -61,7 +65,7 @@ public class ProductService {
         if (saved.getIngredients() != null && !saved.getIngredients().isEmpty()) {
             try {
                 AiAnalysisResponse analysis = restClient.post()
-                        .uri("http://localhost:8000/analyze")
+                        .uri(aiServiceUrl + "/analyze")
                         .body(Map.of("ingredients", saved.getIngredients()))
                         .retrieve()
                         .body(AiAnalysisResponse.class);
@@ -83,7 +87,7 @@ public class ProductService {
                         );
 
                         EmailDraftResponse draftResponse = restClient.post()
-                                .uri("http://localhost:8000/draft-email")
+                                .uri(aiServiceUrl + "/draft-email")
                                 .body(draftRequest)
                                 .retrieve()
                                 .body(EmailDraftResponse.class);
