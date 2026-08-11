@@ -2,15 +2,21 @@
 
 Spring Boot REST API for HalalSnap — a halal food ingredient scanner that uses AI to verify product halal status.
 
+**Production base URL:** `https://halalsnap-backend-0ple.onrender.com`
+
+> ⚠️ Hosted on Render's free tier — the service spins down after inactivity, so the first request after an idle period can take 30–50 seconds to respond (a "cold start"). An UptimeRobot monitor pings `/api/health` every 5 minutes to keep it warm, but expect the occasional slow first call.
+
 ---
 
 ## 🛠️ Tech Stack
 
 - Java 17
 - Spring Boot 4.x
-- PostgreSQL
+- PostgreSQL (Supabase-hosted)
 - Spring Security + Supabase JWT verification (JWKS)
+- Bucket4j rate limiting
 - SendGrid (email)
+- Deployed on Render (Docker)
 
 ---
 
@@ -42,9 +48,11 @@ cd HalalSnap-Backend
 | `SUPABASE_DB_URL` | JDBC URL for your Postgres instance, e.g. `jdbc:postgresql://localhost:5432/halalsnap` |
 | `SUPABASE_DB_USER` | Database user |
 | `SUPABASE_DB_PASSWORD` | Database password |
-| `SUPABASE_JWT_SECRET` | Currently unused by the app (JWT verification uses the JWKS URL below instead) — set to any value |
+| `SUPABASE_JWT_SECRET` | Currently unused by the app (JWT verification uses the JWKS URL instead) — set to any value |
 | `SENDGRID_API_KEY` | Your SendGrid API key |
 | `SENDGRID_FROM_EMAIL` | Your verified SendGrid sender email |
+| `AI_SERVICE_URL` | Base URL of the running AI service. Defaults to `http://localhost:8000` if unset. In production: `https://halalsnap-ai-e60v.onrender.com` |
+| `FRONTEND_URL` | Allowed CORS origin (also used for any generated frontend links). Defaults to `http://localhost:3000` if unset. Only relevant for browser clients — native mobile apps are not subject to CORS. |
 
 The Supabase project's JWKS URL is hardcoded in `application.properties` (`supabase.jwks.url`) rather than being an env var — update it there if you're pointing at a different Supabase project.
 
@@ -54,7 +62,18 @@ The Supabase project's JWKS URL is hardcoded in `application.properties` (`supab
 ./mvnw spring-boot:run
 ```
 
-The app starts on **port 8080**. Database tables are created/updated automatically on startup (`spring.jpa.hibernate.ddl-auto=update`).
+The app starts on **port 8080** (or `$PORT` if set). Database tables are created/updated automatically on startup (`spring.jpa.hibernate.ddl-auto=update`).
+
+---
+
+## ❤️ Health Check
+
+#### `GET /api/health`
+Returns `{"status": "ok"}`. Runs a lightweight `SELECT 1` against the database on each call, so it doubles as a keep-alive for the Supabase project (Supabase's free tier pauses after ~1 week of inactivity; a regular ping here prevents that). Accepts both `GET` and `HEAD`.
+
+**🔓 Auth:** Not required
+
+Used by UptimeRobot to keep both the Render service and the Supabase database warm.
 
 ---
 
@@ -246,10 +265,12 @@ Possible values for `newStatus`: `HALAL`, `HARAM`, `DOUBTFUL`, `UNKNOWN`
 
 ---
 
-## 📱 Notes for Mobile Developers
+## 📱 Notes for Client Developers (Mobile / Web)
 
-- All endpoints are at `http://localhost:8080` in development
-- CORS is currently configured for `http://localhost:3000` — you'll need to add your mobile app's origin or use `*` during development
-- The scan endpoint is public (no token needed), but send a token to record scan history
-- Tokens are Supabase-issued; expiry and refresh are governed by your Supabase project's session settings, not this API
-- The AI service (`halalsnap-ai`) must be running on port 8000 for scan and manufacturer outreach to work
+- **Base URL:** `https://halalsnap-backend-0ple.onrender.com` (production) or `http://localhost:8080` (local)
+- **Auth:** clients handle sign-in through Supabase directly, then send the Supabase JWT as `Authorization: Bearer <token>`. Native (Kotlin/Swift) apps can use a Supabase client SDK or hit Supabase's auth REST endpoints directly. You'll need the Supabase **project URL** and **anon key** (the anon key is safe to ship in a client app).
+- **CORS:** only affects browser clients. Native mobile apps are **not** subject to CORS — ignore any CORS setup, it doesn't apply to you. For a web client, the allowed origin is controlled by the backend's `FRONTEND_URL`.
+- The scan endpoint is public (no token needed), but send a token to record scan history.
+- Tokens are Supabase-issued; expiry and refresh are governed by your Supabase project's session settings, not this API.
+- **Cold starts:** the free-tier host sleeps after inactivity, so the first request after an idle period can take 30–50s. This is expected, not a bug — subsequent requests are fast.
+- The AI service (`halalsnap-ai`) must be reachable (via `AI_SERVICE_URL`) for scan and manufacturer-outreach features to work end to end.
