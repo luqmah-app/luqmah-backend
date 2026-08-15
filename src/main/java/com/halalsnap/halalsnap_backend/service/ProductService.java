@@ -1,8 +1,6 @@
 package com.halalsnap.halalsnap_backend.service;
 
 import com.halalsnap.halalsnap_backend.dto.AiAnalysisResponse;
-import com.halalsnap.halalsnap_backend.dto.EmailDraftRequest;
-import com.halalsnap.halalsnap_backend.dto.EmailDraftResponse;
 import com.halalsnap.halalsnap_backend.dto.OpenFoodFactsResponse;
 import com.halalsnap.halalsnap_backend.model.EmailType;
 import com.halalsnap.halalsnap_backend.model.ManufacturerEmail;
@@ -82,30 +80,21 @@ public class ProductService {
                             && saved.getManufacturerEmail() != null
                             && !emailAlreadySent) {
 
-                        EmailDraftRequest draftRequest = new EmailDraftRequest(
+                        String subject = "Halal Status Inquiry - " + saved.getName();
+                        String body = emailService.buildManufacturerEmail(
                                 saved.getName(),
                                 saved.getCompany(),
                                 analysis.getFlaggedIngredients()
                         );
 
-                        EmailDraftResponse draftResponse = restClient.post()
-                                .uri(aiServiceUrl + "/draft-email")
-                                .body(draftRequest)
-                                .retrieve()
-                                .body(EmailDraftResponse.class);
+                        boolean sent = emailService.sendEmail(saved.getManufacturerEmail(), subject, body);
 
-                        if (draftResponse != null) {
-                            emailService.sendEmail(
-                                    saved.getManufacturerEmail(),
-                                    "Halal Status Inquiry - " + saved.getName(),
-                                    draftResponse.getEmailBody()
-                            );
-
+                        if (sent) {
                             ManufacturerEmail emailRecord = new ManufacturerEmail();
                             emailRecord.setProduct(saved);
                             emailRecord.setEmailType(EmailType.OUTGOING);
-                            emailRecord.setSubject("Halal Status Inquiry - " + saved.getName());
-                            emailRecord.setBody(draftResponse.getEmailBody());
+                            emailRecord.setSubject(subject);
+                            emailRecord.setBody(body);
                             emailRecord.setSentAt(LocalDateTime.now());
                             emailRepository.save(emailRecord);
                         }

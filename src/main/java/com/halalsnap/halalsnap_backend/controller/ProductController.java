@@ -1,7 +1,5 @@
 package com.halalsnap.halalsnap_backend.controller;
 
-import com.halalsnap.halalsnap_backend.dto.EmailDraftRequest;
-import com.halalsnap.halalsnap_backend.dto.EmailDraftResponse;
 import com.halalsnap.halalsnap_backend.model.AppUser;
 import com.halalsnap.halalsnap_backend.model.EmailType;
 import com.halalsnap.halalsnap_backend.model.ManufacturerEmail;
@@ -15,10 +13,8 @@ import com.halalsnap.halalsnap_backend.repository.ScanHistoryRepository;
 import com.halalsnap.halalsnap_backend.service.EmailService;
 import com.halalsnap.halalsnap_backend.service.JwtService;
 import com.halalsnap.halalsnap_backend.service.ProductService;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.client.RestClient;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -34,10 +30,6 @@ public class ProductController {
     private final ScanHistoryRepository scanHistoryRepository;
     private final AppUserRepository appUserRepository;
     private final JwtService jwtService;
-    private final RestClient restClient = RestClient.create();
-
-    @Value("${ai.service.url}")
-    private String aiServiceUrl;
 
     public ProductController(ProductService productService, ProductRepository productRepository,
                              EmailService emailService, ManufacturerEmailRepository manufacturerEmailRepository,
@@ -142,33 +134,26 @@ public class ProductController {
             return ResponseEntity.badRequest().body("Manufacturer has already been contacted for this product");
         }
 
-        EmailDraftRequest draftRequest = new EmailDraftRequest(
+        String subject = "Halal Status Inquiry - " + product.getName();
+        String body = emailService.buildManufacturerEmail(
                 product.getName(),
                 product.getCompany(),
-                List.of("ingredients requiring clarification")
+                product.getFlaggedIngredients()
         );
 
-        EmailDraftResponse draftResponse = restClient.post()
-                .uri(aiServiceUrl + "/draft-email")
-                .body(draftRequest)
-                .retrieve()
-                .body(EmailDraftResponse.class);
+        boolean sent = emailService.sendEmail(product.getManufacturerEmail(), subject, body);
 
-        if (draftResponse != null) {
-            emailService.sendEmail(
-                    product.getManufacturerEmail(),
-                    "Halal Status Inquiry - " + product.getName(),
-                    draftResponse.getEmailBody()
-            );
-
-            ManufacturerEmail emailRecord = new ManufacturerEmail();
-            emailRecord.setProduct(product);
-            emailRecord.setEmailType(EmailType.OUTGOING);
-            emailRecord.setSubject("Halal Status Inquiry - " + product.getName());
-            emailRecord.setBody(draftResponse.getEmailBody());
-            emailRecord.setSentAt(LocalDateTime.now());
-            manufacturerEmailRepository.save(emailRecord);
+        if (!sent) {
+            return ResponseEntity.status(502).body("Email failed to send — not recorded. Check email service status.");
         }
+
+        ManufacturerEmail emailRecord = new ManufacturerEmail();
+        emailRecord.setProduct(product);
+        emailRecord.setEmailType(EmailType.OUTGOING);
+        emailRecord.setSubject(subject);
+        emailRecord.setBody(body);
+        emailRecord.setSentAt(LocalDateTime.now());
+        manufacturerEmailRepository.save(emailRecord);
 
         return ResponseEntity.ok("Manufacturer email sent");
     }
