@@ -72,6 +72,8 @@ public class ProductService {
 
                 if (analysis != null) {
                     saved.setStatus(ProductStatus.valueOf(analysis.getVerdict()));
+                    saved.setVerdictReason(analysis.getReason());
+                    saved.setFlaggedIngredients(analysis.getFlaggedIngredients());
                     saved = productRepository.save(saved);
 
                     boolean emailAlreadySent = emailRepository.existsByProductAndEmailType(saved, EmailType.OUTGOING);
