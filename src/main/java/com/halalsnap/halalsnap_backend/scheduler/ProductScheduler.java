@@ -44,7 +44,7 @@ public class ProductScheduler {
         for (Product product : stuckProducts) {
             if (product.getStatus() == ProductStatus.DOUBTFUL && product.getManufacturerEmail() != null) {
                 emailService.sendEmail(
-                        System.getenv("SENDGRID_FROM_EMAIL"),
+                        System.getenv("RESEND_FROM_EMAIL"),
                         "No reply from manufacturer: " + product.getName(),
                         "The manufacturer of " + product.getName() + " (" + product.getManufacturerEmail() + ") has not replied to our halal inquiry. Please follow up."
                 );

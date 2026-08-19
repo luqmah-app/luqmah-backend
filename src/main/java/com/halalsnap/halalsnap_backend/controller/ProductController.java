@@ -141,7 +141,8 @@ public class ProductController {
                 product.getFlaggedIngredients()
         );
 
-        boolean sent = emailService.sendEmail(product.getManufacturerEmail(), subject, body);
+        String replyTo = emailService.buildReplyToAddress(product.getId());
+        boolean sent = emailService.sendEmail(product.getManufacturerEmail(), subject, body, replyTo);
 
         if (!sent) {
             return ResponseEntity.status(502).body("Email failed to send — not recorded. Check email service status.");

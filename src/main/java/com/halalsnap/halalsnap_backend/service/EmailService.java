@@ -1,46 +1,60 @@
 package com.halalsnap.halalsnap_backend.service;
 
-import com.sendgrid.Method;
-import com.sendgrid.Request;
-import com.sendgrid.Response;
-import com.sendgrid.SendGrid;
-import com.sendgrid.helpers.mail.Mail;
-import com.sendgrid.helpers.mail.objects.Content;
-import com.sendgrid.helpers.mail.objects.Email;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClient;
 
-import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class EmailService {
-    @Value("${SENDGRID_API_KEY}")
-    private String sendgridApiKey;
+    @Value("${RESEND_API_KEY}")
+    private String resendApiKey;
 
-    @Value("${SENDGRID_FROM_EMAIL}")
+    @Value("${RESEND_FROM_EMAIL}")
     private String fromEmail;
 
-    public boolean sendEmail(String toEmail, String subject, String body) {
-        Email from = new Email(fromEmail);
-        Email to = new Email(toEmail);
-        Content content = new Content("text/plain", body);
-        Mail mail = new Mail(from, subject, to, content);
+    @Value("${inbound.email.domain}")
+    private String inboundEmailDomain;
 
-        SendGrid sg = new SendGrid(sendgridApiKey);
-        Request request = new Request();
+    @Value("${resend.api.url}")
+    private String resendApiUrl;
+
+    private final RestClient restClient = RestClient.create();
+
+    public boolean sendEmail(String toEmail, String subject, String body) {
+        return sendEmail(toEmail, subject, body, null);
+    }
+
+    public boolean sendEmail(String toEmail, String subject, String body, String replyToEmail) {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("from", fromEmail);
+        payload.put("to", List.of(toEmail));
+        payload.put("subject", subject);
+        payload.put("text", body);
+        if (replyToEmail != null) {
+            payload.put("reply_to", replyToEmail);
+        }
+
         try {
-            request.setMethod(Method.POST);
-            request.setEndpoint("mail/send");
-            request.setBody(mail.build());
-            Response response = sg.api(request);
-            System.out.println("SendGrid status: " + response.getStatusCode());
-            System.out.println("SendGrid body: " + response.getBody());
-            return response.getStatusCode() >= 200 && response.getStatusCode() < 300;
-        } catch (IOException e) {
+            restClient.post()
+                    .uri(resendApiUrl + "/emails")
+                    .header("Authorization", "Bearer " + resendApiKey)
+                    .body(payload)
+                    .retrieve()
+                    .toBodilessEntity();
+            return true;
+        } catch (Exception e) {
             System.err.println("Email sending failed: " + e.getMessage());
             return false;
         }
+    }
+
+    // Local part carries the product id back through Resend's Inbound webhook.
+    public String buildReplyToAddress(Long productId) {
+        return "product-" + productId + "@" + inboundEmailDomain;
     }
 
     public String buildManufacturerEmail(String productName, String company, List<String> flaggedIngredients) {

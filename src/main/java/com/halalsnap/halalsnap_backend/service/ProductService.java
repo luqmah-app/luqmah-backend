@@ -87,7 +87,8 @@ public class ProductService {
                                 analysis.getFlaggedIngredients()
                         );
 
-                        boolean sent = emailService.sendEmail(saved.getManufacturerEmail(), subject, body);
+                        String replyTo = emailService.buildReplyToAddress(saved.getId());
+                        boolean sent = emailService.sendEmail(saved.getManufacturerEmail(), subject, body, replyTo);
 
                         if (sent) {
                             ManufacturerEmail emailRecord = new ManufacturerEmail();

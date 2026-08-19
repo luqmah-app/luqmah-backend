@@ -14,10 +14,10 @@
 
 Confirms the app still boots and the baseline flow works — cheap insurance against a change in one track silently breaking another.
 
-1. `./mvnw spring-boot:run` — app starts cleanly on port 8080, no stack trace on startup.
-2. `GET /api/products/scan/3017624010701` (a real barcode, e.g. Nutella) — returns 200 with a product body, not a 500.
-3. `POST /api/auth/sync` with a real Supabase token — returns `{ email, role }`.
-4. `GET /api/auth/me` with the same token — returns the same `{ email, role }`.
+1. [x] `./mvnw spring-boot:run` — app starts cleanly on port 8080, no stack trace on startup. Verified 2026-08-18 against local Docker Postgres.
+2. [x] `GET /api/products/scan/3017624010701` (a real barcode, e.g. Nutella) — returns 200 with a product body, not a 500. Verified 2026-08-18; real Open Food Facts data came back, AI service unreachable locally so status fell back to `UNKNOWN` (not tested against a live AI service).
+3. [ ] `POST /api/auth/sync` with a real Supabase token — returns `{ email, role }`. Not tested — needs a real Supabase-issued JWT, unavailable in local testing.
+4. [ ] `GET /api/auth/me` with the same token — returns the same `{ email, role }`. Not tested — same blocker as above.
 
 If any of these break after a change that shouldn't have touched them, stop and fix it before continuing — it means something is more coupled than you think.
 
@@ -51,7 +51,7 @@ If any of these break after a change that shouldn't have touched them, stop and 
 ## Track B — Hardening
 
 ### B.1 — Global exception handler
-- [ ] Hit an endpoint with a bad/nonexistent ID (e.g. `GET /api/products/999999`) — confirm you get a structured 404 JSON body, not a raw 500 with a stack trace in the response.
+- [ ] **FAILING (confirmed 2026-08-18).** Hit an endpoint with a bad/nonexistent ID (e.g. `GET /api/products/999999`) — confirm you get a structured 404 JSON body, not a raw 500 with a stack trace in the response. Actual: `GET /api/products/999999` returns a raw `403 Forbidden` with an **empty body** — worse than the 500 this item assumes, since it looks like an auth/permission failure to any client. Root cause: `ProductController.getById` throws a bare `RuntimeException("Product not found")` (`ProductController.java:50`); with no `@ControllerAdvice`, Spring Security's `ExceptionTranslationFilter` catches the uncaught exception as it bubbles up and translates it into a 403 instead of letting it surface as a 500.
 - [ ] Repeat for at least one "not found" case in each of `ProductController`, `VerdictService`, `WaitlistService` — the fix needs to cover all three, not just the one you tested first.
 - [ ] Automated test: a `@WebMvcTest` per controller asserting the 404 shape for a missing resource.
 
@@ -74,7 +74,7 @@ If any of these break after a change that shouldn't have touched them, stop and 
 - [ ] Full smoke test (top of this file) still passes — confirms nothing was secretly depending on the "dead" code.
 
 ### B.6 — Integration tests for critical paths
-- [ ] Scan → AI verdict → outreach path has a passing integration test that mocks the AI service and SendGrid, and asserts the email-sent + `ManufacturerEmail` record exists.
+- [ ] Scan → AI verdict → outreach path has a passing integration test that mocks the AI service and Resend, and asserts the email-sent + `ManufacturerEmail` record exists.
 - [ ] Verdict override → waitlist notification path has a passing integration test asserting waitlisted users get emailed on a DOUBTFUL → HALAL/HARAM transition.
 - [ ] `mvn test` runs both in CI (or locally) and both are green before merging.
 
@@ -98,9 +98,13 @@ If any of these break after a change that shouldn't have touched them, stop and 
 - [ ] Confirm a product with zero history returns an empty list, not a 404/500.
 
 ### C.3 — Inbound email parsing webhook
-- [ ] Send a manually-crafted POST matching SendGrid's Inbound Parse payload shape to `/api/emails/inbound` and confirm a new `ManufacturerEmail` row is created with `EmailType.INCOMING` and `receivedAt` set.
-- [ ] Send an actual test email to the configured inbound address (after DNS/MX is set up) and confirm it round-trips into the DB — this is the one item on this list that can't be fully verified without real DNS config, so budget time for that setup separately.
-- [ ] Confirm malformed/unexpected payloads don't crash the endpoint (should 400, not 500).
+> Note: originally built against SendGrid's Inbound Parse (multipart form POST). The team switched email providers to Resend mid-implementation (2026-08-18), which uses a JSON, Svix-signed webhook (`email.received` event) that carries metadata only — the body is fetched separately via `GET /emails/receiving/{email_id}`. The checks below reflect the Resend version.
+- [x] Send a Svix-signed POST matching Resend's `email.received` webhook shape to `/api/emails/inbound` and confirm a new `ManufacturerEmail` row is created with `EmailType.INCOMING` and `receivedAt` set. Verified 2026-08-18 via curl with a manually computed HMAC-SHA256 signature: produced a row with `product_id=1`, `email_type=INCOMING`, `received_at` set, `sent_at` null. Fetch-the-body step (`GET /emails/receiving/{id}`) verified against a local mock server standing in for Resend's API, since we don't have a real Resend account yet.
+- [x] Confirm signature verification actually rejects bad input: tampered `svix-signature` → `401`; missing signature headers entirely → `401`. Both verified 2026-08-18.
+- [x] Confirm an unsubscribed/irrelevant event type (e.g. `email.delivered`) is ignored (`200`, no row created) rather than rejected or crashing. Verified 2026-08-18.
+- [x] Confirm malformed/unexpected payloads don't crash the endpoint (should 400, not 500). Verified 2026-08-18: invalid JSON body (still correctly signed) → clean `400`.
+- [x] Confirm Resend being unreachable during the fetch-the-body step fails as a clean `502` (so Resend's automatic webhook retry has a reason to try again), not a 500/403. Verified 2026-08-18 by killing the mock server mid-test.
+- [ ] Send an actual test email to the configured inbound address (after DNS/MX is set up, and a real Resend account/API key exist) and confirm it round-trips into the DB — this is the one item on this list that can't be verified without real DNS config and real Resend credentials, so budget time for that setup separately.
 
 ### C.4 — AI reply reader
 - [ ] Feed a sample manufacturer reply (e.g. "yes, all ingredients are halal-certified, no animal-derived additives") through the new AI endpoint and confirm it extracts the correct structured verdict.

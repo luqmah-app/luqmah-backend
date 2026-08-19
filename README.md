@@ -15,7 +15,7 @@ Spring Boot REST API for HalalSnap — a halal food ingredient scanner that uses
 - PostgreSQL (Supabase-hosted)
 - Spring Security + Supabase JWT verification (JWKS)
 - Bucket4j rate limiting
-- SendGrid (email)
+- Resend (email)
 - Deployed on Render (Docker)
 
 ---
@@ -25,8 +25,8 @@ Spring Boot REST API for HalalSnap — a halal food ingredient scanner that uses
 - Java 17+
 - Maven
 - A reachable PostgreSQL instance (a Supabase project's Postgres, or your own — any Postgres works, since JWT verification only needs the Supabase project's public JWKS endpoint, not its database)
-- A SendGrid account with an API key
-- A verified SendGrid sender email
+- A Resend account with an API key
+- A verified Resend sender email
 
 For local development against an isolated database instead of a shared one, run Postgres yourself (`docker run` or `podman run` with the `postgres` image) and point `SUPABASE_DB_URL` at it — the app doesn't need the database to actually be Supabase-hosted, only the JWKS URL needs to point at your real Supabase project so real frontend-issued tokens verify correctly.
 
@@ -49,10 +49,13 @@ cd HalalSnap-Backend
 | `SUPABASE_DB_USER` | Database user |
 | `SUPABASE_DB_PASSWORD` | Database password |
 | `SUPABASE_JWT_SECRET` | Currently unused by the app (JWT verification uses the JWKS URL instead) — set to any value |
-| `SENDGRID_API_KEY` | Your SendGrid API key |
-| `SENDGRID_FROM_EMAIL` | Your verified SendGrid sender email |
+| `RESEND_API_KEY` | Your Resend API key |
+| `RESEND_FROM_EMAIL` | Your verified Resend sender email |
+| `RESEND_WEBHOOK_SECRET` | Signing secret (`whsec_...`) for Resend's Inbound webhook, from the Resend dashboard's webhook settings — verifies `POST /api/emails/inbound` really came from Resend |
 | `AI_SERVICE_URL` | Base URL of the running AI service. Defaults to `http://localhost:8000` if unset. In production: `https://halalsnap-ai-e60v.onrender.com` |
 | `FRONTEND_URL` | Allowed CORS origin (also used for any generated frontend links). Defaults to `http://localhost:3000` if unset. Only relevant for browser clients — native mobile apps are not subject to CORS. |
+| `INBOUND_EMAIL_DOMAIN` | Domain manufacturer replies route through, e.g. `reply.halalsnap.com` (requires a Resend receiving domain with MX records). Defaults to `reply.localhost` if unset. |
+| `RESEND_API_URL` | Base URL for the Resend API. Defaults to `https://api.resend.com` — only override for local testing against a stub. |
 
 The Supabase project's JWKS URL is hardcoded in `application.properties` (`supabase.jwks.url`) rather than being an env var — update it there if you're pointing at a different Supabase project.
 
