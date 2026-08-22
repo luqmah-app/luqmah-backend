@@ -8,8 +8,10 @@ import com.halalsnap.halalsnap_backend.model.EmailType;
 import com.halalsnap.halalsnap_backend.model.ManufacturerEmail;
 import com.halalsnap.halalsnap_backend.model.Product;
 import com.halalsnap.halalsnap_backend.model.ProductStatus;
+import com.halalsnap.halalsnap_backend.model.VerdictHistory;
 import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
+import com.halalsnap.halalsnap_backend.repository.VerdictHistoryRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -44,13 +46,17 @@ public class InboundEmailService {
 
     private final ProductRepository productRepository;
     private final ManufacturerEmailRepository manufacturerEmailRepository;
+    private final VerdictHistoryRepository verdictHistoryRepository;
     private final ObjectMapper objectMapper = new ObjectMapper()
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     private final RestClient restClient = RestClient.create();
 
-    public InboundEmailService(ProductRepository productRepository, ManufacturerEmailRepository manufacturerEmailRepository) {
+    public InboundEmailService(ProductRepository productRepository,
+                               ManufacturerEmailRepository manufacturerEmailRepository,
+                               VerdictHistoryRepository verdictHistoryRepository) {
         this.productRepository = productRepository;
         this.manufacturerEmailRepository = manufacturerEmailRepository;
+        this.verdictHistoryRepository = verdictHistoryRepository;
     }
 
     public void verifySignature(String rawBody, String svixId, String svixTimestamp, String svixSignature) {
@@ -151,9 +157,21 @@ public class InboundEmailService {
                     .body(AiReplyResponse.class);
 
             if (analysis != null && analysis.verdict() != null) {
-                product.setStatus(ProductStatus.valueOf(analysis.verdict()));
+                ProductStatus previousStatus = product.getStatus();
+                ProductStatus newStatus = ProductStatus.valueOf(analysis.verdict());
+
+                product.setStatus(newStatus);
                 product.setVerdictReason(analysis.reason());
                 productRepository.save(product);
+
+                if (previousStatus != newStatus) {
+                    VerdictHistory history = new VerdictHistory();
+                    history.setProduct(product);
+                    history.setPreviousStatus(previousStatus);
+                    history.setNewStatus(newStatus);
+                    history.setChangedBy(null); // automated change from manufacturer reply
+                    verdictHistoryRepository.save(history);
+                }
             }
         } catch (Exception e) {
             System.err.println("Could not parse manufacturer reply for product " + product.getId() + ": " + e.getMessage());
