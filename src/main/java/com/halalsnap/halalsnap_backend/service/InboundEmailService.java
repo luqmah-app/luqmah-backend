@@ -7,6 +7,7 @@ import com.halalsnap.halalsnap_backend.dto.ResendWebhookEvent;
 import com.halalsnap.halalsnap_backend.model.EmailType;
 import com.halalsnap.halalsnap_backend.model.ManufacturerEmail;
 import com.halalsnap.halalsnap_backend.model.Product;
+import com.halalsnap.halalsnap_backend.model.ProductStatus;
 import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -20,6 +21,7 @@ import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -36,6 +38,9 @@ public class InboundEmailService {
 
     @Value("${resend.api.url}")
     private String resendApiUrl;
+
+    @Value("${ai.service.url}")
+    private String aiServiceUrl;
 
     private final ProductRepository productRepository;
     private final ManufacturerEmailRepository manufacturerEmailRepository;
@@ -99,7 +104,8 @@ public class InboundEmailService {
         }
 
         ResendReceivedEmail email = fetchReceivedEmail(event.getData().getEmailId());
-        recordReply(email);
+        Product product = recordReply(email);
+        updateVerdictFromReply(product, email.getText());
         return true;
     }
 
@@ -111,7 +117,7 @@ public class InboundEmailService {
                 .body(ResendReceivedEmail.class);
     }
 
-    private void recordReply(ResendReceivedEmail email) {
+    private Product recordReply(ResendReceivedEmail email) {
         Long productId = extractProductId(email == null ? null : email.getTo());
 
         Product product = productRepository.findById(productId)
@@ -125,6 +131,33 @@ public class InboundEmailService {
         reply.setReceivedAt(LocalDateTime.now());
 
         manufacturerEmailRepository.save(reply);
+        return product;
+    }
+
+    private void updateVerdictFromReply(Product product, String replyBody) {
+        if (replyBody == null || replyBody.isBlank()) {
+            System.err.println("Inbound reply had no body text; skipping verdict update for product " + product.getId());
+            return;
+        }
+
+        try {
+            AiReplyResponse analysis = restClient.post()
+                    .uri(aiServiceUrl + "/parse-reply")
+                    .body(Map.of(
+                            "email_body", replyBody,
+                            "product_name", product.getName() == null ? "" : product.getName()
+                    ))
+                    .retrieve()
+                    .body(AiReplyResponse.class);
+
+            if (analysis != null && analysis.verdict() != null) {
+                product.setStatus(ProductStatus.valueOf(analysis.verdict()));
+                product.setVerdictReason(analysis.reason());
+                productRepository.save(product);
+            }
+        } catch (Exception e) {
+            System.err.println("Could not parse manufacturer reply for product " + product.getId() + ": " + e.getMessage());
+        }
     }
 
     private Long extractProductId(List<String> toAddresses) {
@@ -141,4 +174,6 @@ public class InboundEmailService {
 
         throw new IllegalArgumentException("No product id found in 'to' addresses: " + toAddresses);
     }
+
+    private record AiReplyResponse(String verdict, String reason) {}
 }

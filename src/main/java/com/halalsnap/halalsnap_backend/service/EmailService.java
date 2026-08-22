@@ -70,13 +70,13 @@ public class EmailService {
         String companyName = (company != null && !company.isEmpty()) ? company : "team";
 
         return "Dear " + companyName + " team,\n\n"
-                + "We're reaching out on behalf of HalalSnap, a service that helps Muslim consumers verify the halal status of food products.\n\n"
+                + "We're reaching out on behalf of Luqmah, a service that helps Muslim consumers verify the halal status of food products.\n\n"
                 + "We're currently reviewing " + productName + " and would appreciate clarification on the source and processing of the following ingredient(s):\n\n"
                 + ingredientLines
                 + "\n"
                 + "Specifically, we'd like to know whether these ingredients are derived from animal, plant, or synthetic sources, and if animal-derived, the method of processing.\n\n"
                 + "Thank you for your time and transparency.\n\n"
                 + "Best regards,\n"
-                + "The HalalSnap Team";
+                + "The Luqmah Team";
     }
 }
