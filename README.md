@@ -1,8 +1,10 @@
-﻿# 🌙 HalalSnap Backend
+﻿# 🌙 Luqmah Backend
 
-Spring Boot REST API for HalalSnap — a halal food ingredient scanner that uses AI to verify product halal status.
+Spring Boot REST API for **Luqmah** (لقمة) — a halal food ingredient scanner that uses AI to verify product halal status.
 
-**Production base URL:** `https://halalsnap-backend-0ple.onrender.com`
+> **Naming note:** The app is branded **Luqmah**. Technical identifiers (the GitHub repo `HalalSnap-Backend`, the Java package `com.halalsnap.*`, and the service/URL names) still use the original `halalsnap` name — renaming those is a separate migration and isn't required for anything to work. Where you see `halalsnap` in code, paths, or repo names, that's expected.
+
+**Production base URL:** `https://luqmah-backend.onrender.com`
 
 > ⚠️ Hosted on Render's free tier — the service spins down after inactivity, so the first request after an idle period can take 30–50 seconds to respond (a "cold start"). An UptimeRobot monitor pings `/api/health` every 5 minutes to keep it warm, but expect the occasional slow first call.
 
@@ -15,7 +17,7 @@ Spring Boot REST API for HalalSnap — a halal food ingredient scanner that uses
 - PostgreSQL (Supabase-hosted)
 - Spring Security + Supabase JWT verification (JWKS)
 - Bucket4j rate limiting
-- Resend (email)
+- Resend (email — outbound sending **and** inbound receiving)
 - Deployed on Render (Docker)
 
 ---
@@ -26,7 +28,7 @@ Spring Boot REST API for HalalSnap — a halal food ingredient scanner that uses
 - Maven
 - A reachable PostgreSQL instance (a Supabase project's Postgres, or your own — any Postgres works, since JWT verification only needs the Supabase project's public JWKS endpoint, not its database)
 - A Resend account with an API key
-- A verified Resend sender email
+- A verified Resend sending domain (and, for the manufacturer reply loop, a Resend **receiving** domain with MX records)
 
 For local development against an isolated database instead of a shared one, run Postgres yourself (`docker run` or `podman run` with the `postgres` image) and point `SUPABASE_DB_URL` at it — the app doesn't need the database to actually be Supabase-hosted, only the JWKS URL needs to point at your real Supabase project so real frontend-issued tokens verify correctly.
 
@@ -49,15 +51,17 @@ cd HalalSnap-Backend
 | `SUPABASE_DB_USER` | Database user |
 | `SUPABASE_DB_PASSWORD` | Database password |
 | `SUPABASE_JWT_SECRET` | Currently unused by the app (JWT verification uses the JWKS URL instead) — set to any value |
-| `RESEND_API_KEY` | Your Resend API key |
-| `RESEND_FROM_EMAIL` | Your verified Resend sender email |
-| `RESEND_WEBHOOK_SECRET` | Signing secret (`whsec_...`) for Resend's Inbound webhook, from the Resend dashboard's webhook settings — verifies `POST /api/emails/inbound` really came from Resend |
-| `AI_SERVICE_URL` | Base URL of the running AI service. Defaults to `http://localhost:8000` if unset. In production: `https://halalsnap-ai-e60v.onrender.com` |
+| `RESEND_API_KEY` | Your Resend API key. **Must be a full-access key**, not sending-only — the inbound reply loop fetches received email content via the Resend API, which a sending-only key cannot do. |
+| `RESEND_FROM_EMAIL` | Verified Resend sender address, e.g. `noreply@reply.luqmah.app` (must be on a domain verified in your Resend account) |
+| `RESEND_WEBHOOK_SECRET` | Signing secret (`whsec_...`) for Resend's inbound webhook, from the Resend dashboard's webhook settings — verifies `POST /api/emails/inbound` really came from Resend |
+| `AI_SERVICE_URL` | Base URL of the running AI service. Defaults to `http://localhost:8000` if unset. In production: `https://luqmah-ai.onrender.com` |
 | `FRONTEND_URL` | Allowed CORS origin (also used for any generated frontend links). Defaults to `http://localhost:3000` if unset. Only relevant for browser clients — native mobile apps are not subject to CORS. |
-| `INBOUND_EMAIL_DOMAIN` | Domain manufacturer replies route through, e.g. `reply.halalsnap.com` (requires a Resend receiving domain with MX records). Defaults to `reply.localhost` if unset. |
+| `INBOUND_EMAIL_DOMAIN` | Domain manufacturer replies route through, e.g. `reply.luqmah.app` (requires a Resend receiving domain with MX records). Defaults to `reply.localhost` if unset. |
 | `RESEND_API_URL` | Base URL for the Resend API. Defaults to `https://api.resend.com` — only override for local testing against a stub. |
 
 The Supabase project's JWKS URL is hardcoded in `application.properties` (`supabase.jwks.url`) rather than being an env var — update it there if you're pointing at a different Supabase project.
+
+**Note on the database connection pool:** `application.properties` caps the Hikari pool at `spring.datasource.hikari.maximum-pool-size=5`. Supabase's free tier allows only 15 total connections, and during a deploy the old and new instances run simultaneously — without this cap, two instances at the default pool size exhaust the limit and the new deploy crashes on boot with `EMAXCONNSESSION`.
 
 ### 3. Run the app
 
@@ -146,6 +150,8 @@ Scan a product by barcode. If not in the database, fetches from Open Food Facts 
   "company": "Ferrero",
   "ingredients": "Sugar, palm oil, hazelnuts...",
   "status": "DOUBTFUL",
+  "verdictReason": "Contains soy lecithin, which may be plant- or animal-derived...",
+  "flaggedIngredients": ["soy lecithin"],
   "manufacturerEmail": null,
   "createdAt": "2026-06-16T00:00:00",
   "expiresAt": "2026-08-16T00:00:00"
@@ -199,13 +205,39 @@ Set or update the manufacturer's contact email for a product.
 ---
 
 #### `POST /api/products/{productId}/send-manufacturer-email`
-Triggers an AI-drafted outreach email to the manufacturer asking about ingredient sources. Only works if the product is DOUBTFUL, has a manufacturer email set, and hasn't already been contacted.
+Sends a templated outreach email to the manufacturer asking about the sources of the product's flagged ingredients. The email body is built from a fixed template (no AI) and includes the product's `flaggedIngredients`. The outgoing message sets a `Reply-To` of `product-{id}@{INBOUND_EMAIL_DOMAIN}` so that manufacturer replies route back through the inbound webhook (see **Manufacturer Reply Loop** below).
+
+Only works if the product is DOUBTFUL, has a manufacturer email set, and hasn't already been contacted. If the send fails, no record is written and the endpoint returns an error (so the "already contacted" check stays accurate).
 
 **🔒 Auth:** Required (ADMIN or SCHOLAR role)
 
 **Example:** `POST /api/products/1/send-manufacturer-email`
 
-**Response:** `"Manufacturer email sent"` or an error message explaining why it couldn't be sent.
+**Response:** `"Manufacturer email sent"`, or an error message explaining why it couldn't be sent (e.g. `502 Email failed to send — not recorded`).
+
+---
+
+### 📨 Inbound Email (Manufacturer Reply Loop)
+
+#### `POST /api/emails/inbound`
+Webhook endpoint called by **Resend** when an email is received at the inbound domain (`INBOUND_EMAIL_DOMAIN`). Not called by clients — Resend calls it automatically.
+
+This closes the manufacturer feedback loop end to end:
+
+1. A manufacturer replies to a `product-{id}@reply.luqmah.app` address (the `Reply-To` set on the outreach email)
+2. Resend receives it and `POST`s an `email.received` event to this endpoint
+3. The request's Svix signature (`svix-id`, `svix-timestamp`, `svix-signature` headers) is verified against `RESEND_WEBHOOK_SECRET`
+4. The webhook payload is metadata-only, so the service fetches the full email body from the Resend API using the `email_id`
+5. The product ID is extracted from the recipient address, and the reply is stored as an `INCOMING` `ManufacturerEmail` row
+6. The reply body is sent to the AI service's `/parse-reply`, which returns an updated verdict + reason
+7. The product's `status` and `verdictReason` are updated
+8. If the status actually changed, a `VerdictHistory` row is written (with `changedBy = null`, marking it an automated change)
+
+**🔓 Auth:** Not required (public route — authenticity is enforced via the Svix signature, not a JWT)
+
+**Response:** `"Reply recorded"`, or `"Event ignored (not email.received)"` for other event types. Returns `401` on a bad signature, `400` on a malformed payload, `502` if the Resend fetch fails.
+
+> A failure in the AI parse/verdict-update step does not fail the webhook — the incoming reply is always recorded first, so nothing is lost even if the AI service is temporarily unavailable.
 
 ---
 
@@ -231,7 +263,7 @@ Join the waitlist for a DOUBTFUL product. The user will be emailed when the verd
 ### ⚖️ Verdict
 
 #### `POST /api/verdict/override/{productId}?newStatus={status}`
-Override a product's halal verdict. Logs to audit history and emails all waitlisted users if status changes from DOUBTFUL to HALAL or HARAM.
+Manually override a product's halal verdict. Logs to `VerdictHistory` (with the acting user as `changedBy`) and emails all waitlisted users if the status changes from DOUBTFUL to HALAL or HARAM.
 
 **🔒 Auth:** Required (ADMIN or SCHOLAR role)
 
@@ -240,6 +272,8 @@ Override a product's halal verdict. Logs to audit history and emails all waitlis
 Possible values for `newStatus`: `HALAL`, `HARAM`, `DOUBTFUL`, `UNKNOWN`
 
 **Response:** `"Verdict updated successfully"`
+
+> Verdict changes come from two sources: **manual overrides** here (a real user in `changedBy`) and **automated updates** from the manufacturer reply loop (`changedBy = null`). Both are recorded in `VerdictHistory`.
 
 ---
 
@@ -254,6 +288,8 @@ Possible values for `newStatus`: `HALAL`, `HARAM`, `DOUBTFUL`, `UNKNOWN`
 | `company` | String | Brand/company name |
 | `ingredients` | String | Full ingredients list |
 | `status` | Enum | `UNKNOWN`, `HALAL`, `HARAM`, `DOUBTFUL` |
+| `verdictReason` | String | AI's explanation for the current verdict |
+| `flaggedIngredients` | List&lt;String&gt; | Specific ingredients driving a DOUBTFUL/HARAM verdict |
 | `manufacturerEmail` | String | Contact email for outreach |
 | `createdAt` | DateTime | When first scanned |
 | `expiresAt` | DateTime | When verdict expires (2 months after scan) |
@@ -266,14 +302,35 @@ Possible values for `newStatus`: `HALAL`, `HARAM`, `DOUBTFUL`, `UNKNOWN`
 | `password` | String | Unused placeholder (`"supabase-managed"`) — Supabase owns the real credential, this API never sees it |
 | `role` | Enum | `USER`, `ADMIN`, `SCHOLAR` — set manually in the database, no promotion endpoint yet |
 
+### ManufacturerEmail
+| Field | Type | Description |
+|---|---|---|
+| `id` | Long | Auto-generated ID |
+| `product` | Product | The product this email relates to |
+| `emailType` | Enum | `OUTGOING` (outreach sent) or `INCOMING` (manufacturer reply received) |
+| `subject` | String | Email subject |
+| `body` | String | Email body |
+| `sentAt` | DateTime | When an outgoing email was sent (outgoing only) |
+| `receivedAt` | DateTime | When an incoming reply was received (incoming only) |
+
+### VerdictHistory
+| Field | Type | Description |
+|---|---|---|
+| `id` | Long | Auto-generated ID |
+| `product` | Product | The product whose verdict changed |
+| `previousStatus` | Enum | Status before the change |
+| `newStatus` | Enum | Status after the change |
+| `changedBy` | AppUser | The user who made the change, or `null` for automated changes (e.g. from a manufacturer reply) |
+| `changedAt` | DateTime | When the change occurred |
+
 ---
 
 ## 📱 Notes for Client Developers (Mobile / Web)
 
-- **Base URL:** `https://halalsnap-backend-0ple.onrender.com` (production) or `http://localhost:8080` (local)
+- **Base URL:** `https://luqmah-backend.onrender.com` (production) or `http://localhost:8080` (local)
 - **Auth:** clients handle sign-in through Supabase directly, then send the Supabase JWT as `Authorization: Bearer <token>`. Native (Kotlin/Swift) apps can use a Supabase client SDK or hit Supabase's auth REST endpoints directly. You'll need the Supabase **project URL** and **anon key** (the anon key is safe to ship in a client app).
 - **CORS:** only affects browser clients. Native mobile apps are **not** subject to CORS — ignore any CORS setup, it doesn't apply to you. For a web client, the allowed origin is controlled by the backend's `FRONTEND_URL`.
 - The scan endpoint is public (no token needed), but send a token to record scan history.
 - Tokens are Supabase-issued; expiry and refresh are governed by your Supabase project's session settings, not this API.
 - **Cold starts:** the free-tier host sleeps after inactivity, so the first request after an idle period can take 30–50s. This is expected, not a bug — subsequent requests are fast.
-- The AI service (`halalsnap-ai`) must be reachable (via `AI_SERVICE_URL`) for scan and manufacturer-outreach features to work end to end.
+- The AI service (`luqmah-ai`) must be reachable (via `AI_SERVICE_URL`) for scan, manufacturer-outreach, and reply-parsing features to work end to end.
