@@ -1,6 +1,5 @@
 package com.halalsnap.halalsnap_backend.service;
 
-import com.halalsnap.halalsnap_backend.dto.AiAnalysisResponse;
 import com.halalsnap.halalsnap_backend.dto.OpenFoodFactsResponse;
 import com.halalsnap.halalsnap_backend.model.EmailType;
 import com.halalsnap.halalsnap_backend.model.ManufacturerEmail;
@@ -8,12 +7,10 @@ import com.halalsnap.halalsnap_backend.model.Product;
 import com.halalsnap.halalsnap_backend.model.ProductStatus;
 import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import java.time.LocalDateTime;
-import java.util.Map;
 import java.util.Optional;
 
 @Service
@@ -22,15 +19,17 @@ public class ProductService {
     private final RestClient restClient;
     private final EmailService emailService;
     private final ManufacturerEmailRepository emailRepository;
+    private final IngredientRuleService ingredientRuleService;
 
-    @Value("${ai.service.url}")
-    private String aiServiceUrl;
-
-    public ProductService(ProductRepository productRepository, ManufacturerEmailRepository emailRepository, EmailService emailService) {
+    public ProductService(ProductRepository productRepository,
+                          ManufacturerEmailRepository emailRepository,
+                          EmailService emailService,
+                          IngredientRuleService ingredientRuleService) {
         this.productRepository = productRepository;
         this.emailRepository = emailRepository;
         this.restClient = RestClient.create();
         this.emailService = emailService;
+        this.ingredientRuleService = ingredientRuleService;
     }
 
     public Product scanProduct(String barcode) {
@@ -61,48 +60,39 @@ public class ProductService {
         Product saved = productRepository.save(product);
 
         if (saved.getIngredients() != null && !saved.getIngredients().isEmpty()) {
-            try {
-                AiAnalysisResponse analysis = restClient.post()
-                        .uri(aiServiceUrl + "/analyze")
-                        .body(Map.of("ingredients", saved.getIngredients()))
-                        .retrieve()
-                        .body(AiAnalysisResponse.class);
+            IngredientRuleService.VerdictResult verdict =
+                    ingredientRuleService.evaluate(saved.getIngredients());
 
-                if (analysis != null) {
-                    saved.setStatus(ProductStatus.valueOf(analysis.getVerdict()));
-                    saved.setVerdictReason(analysis.getReason());
-                    saved.setFlaggedIngredients(analysis.getFlaggedIngredients());
-                    saved = productRepository.save(saved);
+            saved.setStatus(verdict.status());
+            saved.setVerdictReason(verdict.reason());
+            saved.setFlaggedIngredients(verdict.flaggedIngredients());
+            saved = productRepository.save(saved);
 
-                    boolean emailAlreadySent = emailRepository.existsByProductAndEmailType(saved, EmailType.OUTGOING);
+            boolean emailAlreadySent = emailRepository.existsByProductAndEmailType(saved, EmailType.OUTGOING);
 
-                    if (saved.getStatus() == ProductStatus.DOUBTFUL
-                            && saved.getManufacturerEmail() != null
-                            && !emailAlreadySent) {
+            if (saved.getStatus() == ProductStatus.DOUBTFUL
+                    && saved.getManufacturerEmail() != null
+                    && !emailAlreadySent) {
 
-                        String subject = "Halal Status Inquiry - " + saved.getName();
-                        String body = emailService.buildManufacturerEmail(
-                                saved.getName(),
-                                saved.getCompany(),
-                                analysis.getFlaggedIngredients()
-                        );
+                String subject = "Halal Status Inquiry - " + saved.getName();
+                String body = emailService.buildManufacturerEmail(
+                        saved.getName(),
+                        saved.getCompany(),
+                        verdict.flaggedIngredients()
+                );
 
-                        String replyTo = emailService.buildReplyToAddress(saved.getId());
-                        boolean sent = emailService.sendEmail(saved.getManufacturerEmail(), subject, body, replyTo);
+                String replyTo = emailService.buildReplyToAddress(saved.getId());
+                boolean sent = emailService.sendEmail(saved.getManufacturerEmail(), subject, body, replyTo);
 
-                        if (sent) {
-                            ManufacturerEmail emailRecord = new ManufacturerEmail();
-                            emailRecord.setProduct(saved);
-                            emailRecord.setEmailType(EmailType.OUTGOING);
-                            emailRecord.setSubject(subject);
-                            emailRecord.setBody(body);
-                            emailRecord.setSentAt(LocalDateTime.now());
-                            emailRepository.save(emailRecord);
-                        }
-                    }
+                if (sent) {
+                    ManufacturerEmail emailRecord = new ManufacturerEmail();
+                    emailRecord.setProduct(saved);
+                    emailRecord.setEmailType(EmailType.OUTGOING);
+                    emailRecord.setSubject(subject);
+                    emailRecord.setBody(body);
+                    emailRecord.setSentAt(LocalDateTime.now());
+                    emailRepository.save(emailRecord);
                 }
-            } catch (Exception e) {
-                System.err.println("AI service error: " + e.getMessage());
             }
         }
 

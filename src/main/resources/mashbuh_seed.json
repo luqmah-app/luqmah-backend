@@ -1,0 +1,483 @@
+[
+  {
+    "ingredient": "Alcohol",
+    "status": "HARAM",
+    "category": "alcohol",
+    "condition": "",
+    "reason": "Intoxicating spirits, incl. wine/date derived",
+    "aliases": [
+      "ethanol",
+      "ethyl alcohol",
+      "spirits",
+      "denatured alcohol"
+    ]
+  },
+  {
+    "ingredient": "Carmine",
+    "status": "HARAM",
+    "category": "insect-derived",
+    "condition": "",
+    "reason": "Red coloring from cochineal insect (E120)",
+    "aliases": [
+      "cochineal",
+      "cochineal extract",
+      "natural red 4",
+      "e120",
+      "e 120",
+      "120",
+      "carminic acid",
+      "crimson lake"
+    ]
+  },
+  {
+    "ingredient": "Lard",
+    "status": "HARAM",
+    "category": "pork-derived",
+    "condition": "",
+    "reason": "Fat derived from swine",
+    "aliases": [
+      "pork fat",
+      "lard shortening",
+      "rendered pork fat"
+    ]
+  },
+  {
+    "ingredient": "Bone Char",
+    "status": "DOUBTFUL",
+    "category": "slaughter-dependent",
+    "condition": "depends on bone source and process",
+    "reason": "Charcoal from carbonized animal bones",
+    "aliases": [
+      "bone charcoal",
+      "natural carbon",
+      "char"
+    ]
+  },
+  {
+    "ingredient": "Calcium Stearoyl Lactylate",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "halal if plant-derived",
+    "reason": "Whipping agent",
+    "aliases": [
+      "calcium stearoyl-2-lactylate",
+      "csl",
+      "e482",
+      "e 482",
+      "482"
+    ]
+  },
+  {
+    "ingredient": "Emulsifiers",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "halal if plant-derived",
+    "reason": "May contain animal or vegetable fatty acids",
+    "aliases": [
+      "emulsifier",
+      "emulsifying agent"
+    ]
+  },
+  {
+    "ingredient": "Enzymes",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "microbial/plant ok; animal source needs check",
+    "reason": "May be bovine, porcine, or microbial (rennet, pepsin, lipase)",
+    "aliases": [
+      "enzyme",
+      "enzyme preparation"
+    ]
+  },
+  {
+    "ingredient": "Gelatin",
+    "status": "DOUBTFUL",
+    "category": "slaughter-dependent",
+    "condition": "fish ok; mammalian needs source and slaughter check",
+    "reason": "May be pork, non-halal beef, or fish (E441)",
+    "aliases": [
+      "gelatine",
+      "e441",
+      "e 441",
+      "441",
+      "beef gelatin",
+      "pork gelatin",
+      "bovine gelatin",
+      "fish gelatin",
+      "hydrolyzed gelatin"
+    ]
+  },
+  {
+    "ingredient": "Glycerine",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "halal if plant or synthetic",
+    "reason": "May be vegetable, animal, or synthetic (E422)",
+    "aliases": [
+      "glycerin",
+      "glycerol",
+      "e422",
+      "e 422",
+      "422"
+    ]
+  },
+  {
+    "ingredient": "Glycerol",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "halal if plant or synthetic",
+    "reason": "May be vegetable, animal, or synthetic (E422)",
+    "aliases": [
+      "glycerine",
+      "glycerin",
+      "e422",
+      "e 422",
+      "422"
+    ]
+  },
+  {
+    "ingredient": "Glycerol Monostearate",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "halal if plant-derived",
+    "reason": "Emulsifier, provides moisture",
+    "aliases": [
+      "glyceryl monostearate",
+      "gms",
+      "monostearin"
+    ]
+  },
+  {
+    "ingredient": "Gum Tragacanth",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "verify source",
+    "reason": "Thickener/binder/stabilizer",
+    "aliases": [
+      "tragacanth",
+      "e413",
+      "e 413",
+      "413"
+    ]
+  },
+  {
+    "ingredient": "L-Cysteine",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "synthetic/microbial ok; human hair or animal doubtful",
+    "reason": "May be from human hair, animal, or synthetic (E920)",
+    "aliases": [
+      "cysteine",
+      "e920",
+      "e 920",
+      "920"
+    ]
+  },
+  {
+    "ingredient": "Lecithin",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "soy/egg common; verify source",
+    "reason": "Emulsifier; sources mainly soybean and egg yolk",
+    "aliases": [
+      "lecithins",
+      "e322",
+      "e 322",
+      "322",
+      "lecithine"
+    ]
+  },
+  {
+    "ingredient": "Lipase",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "microbial ok; animal source needs check",
+    "reason": "Enzyme; may be animal or microbial",
+    "aliases": []
+  },
+  {
+    "ingredient": "Lipids",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "suspect if animal-derived",
+    "reason": "Fatty acids from fish, plants, or animals",
+    "aliases": [
+      "fatty acids",
+      "lipid"
+    ]
+  },
+  {
+    "ingredient": "Mono- and Diglycerides",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "halal if plant-derived",
+    "reason": "Emulsifier, may be vegetable or animal fat (E471)",
+    "aliases": [
+      "monoglycerides",
+      "diglycerides",
+      "mono- and di-glycerides",
+      "e471",
+      "e 471",
+      "471",
+      "mono-diglycerides",
+      "glyceryl monostearate"
+    ]
+  },
+  {
+    "ingredient": "Natural Flavors",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "check for alcohol carrier or animal extract",
+    "reason": "May contain alcohol carriers or animal extracts",
+    "aliases": [
+      "natural flavor",
+      "natural flavour",
+      "natural flavours",
+      "natural flavoring",
+      "natural flavourings",
+      "flavoring",
+      "flavouring",
+      "flavour",
+      "flavor"
+    ]
+  },
+  {
+    "ingredient": "Oxysterin",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "verify source",
+    "reason": "Inhibits crystallization",
+    "aliases": []
+  },
+  {
+    "ingredient": "Pepsin",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "microbial ok; animal source needs check",
+    "reason": "Enzyme; may be animal or microbial",
+    "aliases": []
+  },
+  {
+    "ingredient": "Phosphoric Acid",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "verify source",
+    "reason": "Acidulant",
+    "aliases": [
+      "e338",
+      "e 338",
+      "338"
+    ]
+  },
+  {
+    "ingredient": "Propylene Glycol Alginate",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "verify source",
+    "reason": "Emulsifier",
+    "aliases": [
+      "e405",
+      "e 405",
+      "405",
+      "pga"
+    ]
+  },
+  {
+    "ingredient": "Propylene Glycol Monostearate",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "halal if plant-derived",
+    "reason": "Emulsifier",
+    "aliases": [
+      "pgms"
+    ]
+  },
+  {
+    "ingredient": "Rennet",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "microbial ok; animal source needs check",
+    "reason": "Enzyme; may be animal or microbial",
+    "aliases": [
+      "rennin",
+      "animal rennet",
+      "microbial rennet"
+    ]
+  },
+  {
+    "ingredient": "Shellac",
+    "status": "DOUBTFUL",
+    "category": "insect-derived",
+    "condition": "disputed among scholars",
+    "reason": "Resin from lac insect; mukhtalaf fih (E904)",
+    "aliases": [
+      "confectioners glaze",
+      "confectioner's glaze",
+      "e904",
+      "e 904",
+      "904",
+      "lac resin"
+    ]
+  },
+  {
+    "ingredient": "Sodium Lauryl Sulfate",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "verify source",
+    "reason": "Whipping agent",
+    "aliases": [
+      "sls",
+      "sodium dodecyl sulfate"
+    ]
+  },
+  {
+    "ingredient": "Sodium Stearate",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "halal if plant-derived",
+    "reason": "Conditioning agent",
+    "aliases": [
+      "e470",
+      "e 470",
+      "470"
+    ]
+  },
+  {
+    "ingredient": "Sodium Stearoyl-2-Lactylate",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "halal if plant-derived",
+    "reason": "Suspending agent",
+    "aliases": [
+      "sodium stearoyl lactylate",
+      "ssl",
+      "e481",
+      "e 481",
+      "481"
+    ]
+  },
+  {
+    "ingredient": "Sorbitan Monostearate",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "halal if plant-derived",
+    "reason": "Emulsifier/surfactant",
+    "aliases": [
+      "span 60",
+      "e491",
+      "e 491",
+      "491"
+    ]
+  },
+  {
+    "ingredient": "Suet",
+    "status": "DOUBTFUL",
+    "category": "slaughter-dependent",
+    "condition": "haram if from non-dhabihah animal or swine",
+    "reason": "Animal fat; depends on animal and slaughter",
+    "aliases": [
+      "beef suet",
+      "raw beef fat"
+    ]
+  },
+  {
+    "ingredient": "Tallow",
+    "status": "DOUBTFUL",
+    "category": "slaughter-dependent",
+    "condition": "haram if from non-dhabihah animal or swine",
+    "reason": "Animal fat; depends on animal and slaughter",
+    "aliases": [
+      "beef tallow",
+      "animal fat",
+      "rendered fat",
+      "suet tallow"
+    ]
+  },
+  {
+    "ingredient": "Vanilla",
+    "status": "DOUBTFUL",
+    "category": "alcohol",
+    "condition": "synthetic ok; extract may use alcohol",
+    "reason": "Flavoring agent",
+    "aliases": [
+      "vanilla flavor",
+      "vanilla flavour"
+    ]
+  },
+  {
+    "ingredient": "Vanilla Extract",
+    "status": "DOUBTFUL",
+    "category": "alcohol",
+    "condition": "synthetic vanillin ok; extract may use alcohol",
+    "reason": "Natural extract may be made with rum/brandy",
+    "aliases": [
+      "natural vanilla extract",
+      "vanilla essence",
+      "pure vanilla extract"
+    ]
+  },
+  {
+    "ingredient": "Vanillin",
+    "status": "DOUBTFUL",
+    "category": "alcohol",
+    "condition": "synthetic is fine; verify not alcohol-carried",
+    "reason": "Vanilla flavoring agent",
+    "aliases": [
+      "ethyl vanillin",
+      "vanillin flavor",
+      "artificial vanilla"
+    ]
+  },
+  {
+    "ingredient": "Vitamin E",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "synthetic halal; animal-derived suspect",
+    "reason": "Natural sources incl. vegetable oils",
+    "aliases": [
+      "tocopherol",
+      "tocopherols",
+      "alpha-tocopherol",
+      "mixed tocopherols",
+      "e307",
+      "e 307"
+    ]
+  },
+  {
+    "ingredient": "Whey",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "depends on enzymes used in cheese-making",
+    "reason": "Status depends on source and processing aids",
+    "aliases": [
+      "whey powder",
+      "sweet whey",
+      "whey solids"
+    ]
+  },
+  {
+    "ingredient": "Whey Protein Isolate",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "depends on enzymes used in cheese-making",
+    "reason": "Status depends on source and processing aids",
+    "aliases": [
+      "whey protein",
+      "wpi",
+      "whey protein concentrate",
+      "wpc"
+    ]
+  },
+  {
+    "ingredient": "Yeast",
+    "status": "DOUBTFUL",
+    "category": "fermentation",
+    "condition": "doubtful when enzymes are used",
+    "reason": "Fermenting agent",
+    "aliases": [
+      "bakers yeast",
+      "baker's yeast",
+      "yeast extract"
+    ]
+  }
+]
