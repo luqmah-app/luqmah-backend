@@ -1,12 +1,25 @@
 ﻿# 🌙 Luqmah Backend
 
-Spring Boot REST API for **Luqmah** (لقمة) — a halal food ingredient scanner that uses AI to verify product halal status.
+Spring Boot REST API for **Luqmah** (لقمة) — a halal food ingredient scanner. Scan verdicts come from a scholar-curated ingredient rules table; AI is used only for reading manufacturer email replies.
 
 > **Naming note:** The app is branded **Luqmah**. Technical identifiers (the GitHub repo `HalalSnap-Backend`, the Java package `com.halalsnap.*`, and the service/URL names) still use the original `halalsnap` name — renaming those is a separate migration and isn't required for anything to work. Where you see `halalsnap` in code, paths, or repo names, that's expected.
 
 **Production base URL:** `https://luqmah-backend.onrender.com`
 
 > ⚠️ Hosted on Render's free tier — the service spins down after inactivity, so the first request after an idle period can take 30–50 seconds to respond (a "cold start"). An UptimeRobot monitor pings `/api/health` every 5 minutes to keep it warm, but expect the occasional slow first call.
+
+---
+
+## 🧠 How verdicts work (important)
+
+Product verdicts are decided by a **scholar-curated ingredient rules table** (`ingredient_rules`), **not** by AI.
+
+- The table holds only **haram** and **doubtful** ingredients (with aliases, categories, and reasons). It is seeded on first startup from `src/main/resources/mashbuh_seed.json`.
+- On scan, the product's ingredient text is matched against the table. **Anything not matched is treated as halal** — this is a deliberate scholarly ruling (default permissibility). Unknown ingredients are *not* sent to AI.
+- Verdict combination is strictest-wins: any HARAM ingredient → product HARAM; else any DOUBTFUL → product DOUBTFUL; else HALAL.
+- Matching is done in-memory (loaded once at startup) and is layered for correctness: exact match, then whole-word match, then guarded prefix match (catches plurals/variants like "lécithines" → Lecithin), with accent-stripping and a small exceptions list to avoid false positives (e.g. "maltodextrin" is not flagged as "malt").
+
+AI (the separate `luqmah-ai` service) is now used for **one thing only**: parsing manufacturer email replies (`/parse-reply`). It is **not** called during scans.
 
 ---
 
@@ -54,7 +67,7 @@ cd HalalSnap-Backend
 | `RESEND_API_KEY` | Your Resend API key. **Must be a full-access key**, not sending-only — the inbound reply loop fetches received email content via the Resend API, which a sending-only key cannot do. |
 | `RESEND_FROM_EMAIL` | Verified Resend sender address, e.g. `noreply@reply.luqmah.app` (must be on a domain verified in your Resend account) |
 | `RESEND_WEBHOOK_SECRET` | Signing secret (`whsec_...`) for Resend's inbound webhook, from the Resend dashboard's webhook settings — verifies `POST /api/emails/inbound` really came from Resend |
-| `AI_SERVICE_URL` | Base URL of the running AI service. Defaults to `http://localhost:8000` if unset. In production: `https://luqmah-ai.onrender.com` |
+| `AI_SERVICE_URL` | Base URL of the running AI service. Defaults to `http://localhost:8000` if unset. In production: `https://luqmah-ai.onrender.com`. Only used for manufacturer reply parsing — **not** for scans. |
 | `FRONTEND_URL` | Allowed CORS origin (also used for any generated frontend links). Defaults to `http://localhost:3000` if unset. Only relevant for browser clients — native mobile apps are not subject to CORS. |
 | `INBOUND_EMAIL_DOMAIN` | Domain manufacturer replies route through, e.g. `reply.luqmah.app` (requires a Resend receiving domain with MX records). Defaults to `reply.localhost` if unset. |
 | `RESEND_API_URL` | Base URL for the Resend API. Defaults to `https://api.resend.com` — only override for local testing against a stub. |
@@ -69,7 +82,7 @@ The Supabase project's JWKS URL is hardcoded in `application.properties` (`supab
 ./mvnw spring-boot:run
 ```
 
-The app starts on **port 8080** (or `$PORT` if set). Database tables are created/updated automatically on startup (`spring.jpa.hibernate.ddl-auto=update`).
+The app starts on **port 8080** (or `$PORT` if set). Database tables are created/updated automatically on startup (`spring.jpa.hibernate.ddl-auto=update`). On first startup, the `ingredient_rules` table is seeded from `src/main/resources/mashbuh_seed.json` (it skips seeding if the table already has rows).
 
 ---
 
@@ -135,7 +148,7 @@ Possible roles: `USER`, `ADMIN`, `SCHOLAR`
 ### 🥫 Products
 
 #### `GET /api/products/scan/{barcode}`
-Scan a product by barcode. If not in the database, fetches from Open Food Facts and runs AI analysis. Optionally records scan history if a token is provided.
+Scan a product by barcode. If not in the database, fetches it from Open Food Facts and evaluates its ingredients against the **ingredient rules table** (no AI). Optionally records scan history if a token is provided.
 
 **🔓 Auth:** Optional (send token to record history)
 
@@ -150,15 +163,15 @@ Scan a product by barcode. If not in the database, fetches from Open Food Facts 
   "company": "Ferrero",
   "ingredients": "Sugar, palm oil, hazelnuts...",
   "status": "DOUBTFUL",
-  "verdictReason": "Contains soy lecithin, which may be plant- or animal-derived...",
-  "flaggedIngredients": ["soy lecithin"],
+  "verdictReason": "Lecithin: Emulsifier; sources mainly soybean and egg yolk; Vanillin: Vanilla flavoring agent",
+  "flaggedIngredients": ["Lecithin", "Vanillin"],
   "manufacturerEmail": null,
   "createdAt": "2026-06-16T00:00:00",
   "expiresAt": "2026-08-16T00:00:00"
 }
 ```
 
-Possible statuses: `UNKNOWN` ⏳ · `HALAL` ✅ · `HARAM` ❌ · `DOUBTFUL` ❓
+Possible statuses: `UNKNOWN` ⏳ · `HALAL` ✅ · `HARAM` ❌ · `DOUBTFUL` ❓ (a fresh scan resolves to HALAL, HARAM, or DOUBTFUL from the table; UNKNOWN is only a transient pre-evaluation state)
 
 ---
 
@@ -209,6 +222,8 @@ Sends a templated outreach email to the manufacturer asking about the sources of
 
 Only works if the product is DOUBTFUL, has a manufacturer email set, and hasn't already been contacted. If the send fails, no record is written and the endpoint returns an error (so the "already contacted" check stays accurate).
 
+> **Status: phase 2 / not active in practice.** The full send-and-reply loop is implemented and works, but there is currently no source of manufacturer email addresses (Open Food Facts does not provide them), so `manufacturerEmail` is `null` on normal scans and no outreach fires automatically. Populating manufacturer emails (a brand→email table, manual admin entry, etc.) is a post-launch task.
+
 **🔒 Auth:** Required (ADMIN or SCHOLAR role)
 
 **Example:** `POST /api/products/1/send-manufacturer-email`
@@ -232,6 +247,8 @@ This closes the manufacturer feedback loop end to end:
 6. The reply body is sent to the AI service's `/parse-reply`, which returns an updated verdict + reason
 7. The product's `status` and `verdictReason` are updated
 8. If the status actually changed, a `VerdictHistory` row is written (with `changedBy = null`, marking it an automated change)
+
+> This is the one place AI is still used — reading a free-text manufacturer reply. Scans do not use AI.
 
 **🔓 Auth:** Not required (public route — authenticity is enforced via the Svix signature, not a JWT)
 
@@ -288,11 +305,24 @@ Possible values for `newStatus`: `HALAL`, `HARAM`, `DOUBTFUL`, `UNKNOWN`
 | `company` | String | Brand/company name |
 | `ingredients` | String | Full ingredients list |
 | `status` | Enum | `UNKNOWN`, `HALAL`, `HARAM`, `DOUBTFUL` |
-| `verdictReason` | String | AI's explanation for the current verdict |
-| `flaggedIngredients` | List&lt;String&gt; | Specific ingredients driving a DOUBTFUL/HARAM verdict |
-| `manufacturerEmail` | String | Contact email for outreach |
+| `verdictReason` | String | Explanation for the current verdict (from the matched ingredient rules, or from a manufacturer reply / manual override) |
+| `flaggedIngredients` | List&lt;String&gt; | The flagged ingredients driving a DOUBTFUL/HARAM verdict |
+| `manufacturerEmail` | String | Contact email for outreach (currently null on normal scans — see phase 2 note) |
 | `createdAt` | DateTime | When first scanned |
 | `expiresAt` | DateTime | When verdict expires (2 months after scan) |
+
+### IngredientRule
+The scholar-curated table that drives scan verdicts. Seeded on first startup from `mashbuh_seed.json`, loaded into memory by `IngredientRuleService`.
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | Long | Auto-generated ID |
+| `ingredient` | String | Canonical ingredient name (unique) |
+| `status` | Enum | `HARAM` or `DOUBTFUL` (only flagged ingredients are stored; anything absent is treated as halal) |
+| `category` | String | e.g. pork-derived, alcohol, slaughter-dependent, source-uncertain |
+| `condition` | String | For source-dependent ingredients, the condition (e.g. "halal if plant-derived") |
+| `reason` | String | Short explanation shown to users |
+| `aliases` | List&lt;String&gt; | Alternate spellings, translations, and E-numbers used for matching |
 
 ### AppUser
 | Field | Type | Description |
@@ -331,6 +361,6 @@ Possible values for `newStatus`: `HALAL`, `HARAM`, `DOUBTFUL`, `UNKNOWN`
 - **Auth:** clients handle sign-in through Supabase directly, then send the Supabase JWT as `Authorization: Bearer <token>`. Native (Kotlin/Swift) apps can use a Supabase client SDK or hit Supabase's auth REST endpoints directly. You'll need the Supabase **project URL** and **anon key** (the anon key is safe to ship in a client app).
 - **CORS:** only affects browser clients. Native mobile apps are **not** subject to CORS — ignore any CORS setup, it doesn't apply to you. For a web client, the allowed origin is controlled by the backend's `FRONTEND_URL`.
 - The scan endpoint is public (no token needed), but send a token to record scan history.
+- Scans are resolved from the ingredient rules table and do **not** require the AI service to be running. The AI service is only needed for the manufacturer reply loop.
 - Tokens are Supabase-issued; expiry and refresh are governed by your Supabase project's session settings, not this API.
 - **Cold starts:** the free-tier host sleeps after inactivity, so the first request after an idle period can take 30–50s. This is expected, not a bug — subsequent requests are fast.
-- The AI service (`luqmah-ai`) must be reachable (via `AI_SERVICE_URL`) for scan, manufacturer-outreach, and reply-parsing features to work end to end.
