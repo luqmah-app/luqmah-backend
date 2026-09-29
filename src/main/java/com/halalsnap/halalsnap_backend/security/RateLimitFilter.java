@@ -19,15 +19,32 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
 
-    private final Map<String, Bucket> buckets = new ConcurrentHashMap<>();
+    // general per-minute abuse brake (all requests, per IP)
+    private final Map<String, Bucket> rateBuckets = new ConcurrentHashMap<>();
+    // daily scan cap for guests (per device-id, or per IP as fallback)
+    private final Map<String, Bucket> guestScanBuckets = new ConcurrentHashMap<>();
 
-    private Bucket createBucket() {
+    private static final int GUEST_SCANS_PER_DAY = 10;
+
+    private Bucket createRateBucket() {
         Bandwidth limit = Bandwidth.classic(30, Refill.greedy(30, Duration.ofMinutes(1)));
         return Bucket.builder().addLimit(limit).build();
     }
 
-    private Bucket getBucket(String ip) {
-        return buckets.computeIfAbsent(ip, k -> createBucket());
+    private Bucket createGuestScanBucket() {
+        Bandwidth limit = Bandwidth.classic(
+                GUEST_SCANS_PER_DAY,
+                Refill.greedy(GUEST_SCANS_PER_DAY, Duration.ofDays(1))
+        );
+        return Bucket.builder().addLimit(limit).build();
+    }
+
+    private Bucket getRateBucket(String ip) {
+        return rateBuckets.computeIfAbsent(ip, k -> createRateBucket());
+    }
+
+    private Bucket getGuestScanBucket(String key) {
+        return guestScanBuckets.computeIfAbsent(key, k -> createGuestScanBucket());
     }
 
     @Override
@@ -37,13 +54,44 @@ public class RateLimitFilter extends OncePerRequestFilter {
             throws ServletException, IOException {
 
         String ip = request.getRemoteAddr();
-        Bucket bucket = getBucket(ip);
 
-        if (bucket.tryConsume(1)) {
-            filterChain.doFilter(request, response);
-        } else {
+        // 1. general per-minute brake on everything
+        Bucket rateBucket = getRateBucket(ip);
+        if (!rateBucket.tryConsume(1)) {
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             response.getWriter().write("Too many requests - please slow down");
+            return;
         }
+
+        // 2. daily scan cap for guests (no Authorization header) on the scan endpoint
+        if (isGuestScan(request)) {
+            String key = guestScanKey(request, ip);
+            Bucket scanBucket = getGuestScanBucket(key);
+            if (!scanBucket.tryConsume(1)) {
+                response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+                response.getWriter().write(
+                        "Daily scan limit reached. Sign in for unlimited scans.");
+                return;
+            }
+        }
+
+        filterChain.doFilter(request, response);
+    }
+
+    /** A guest scan = a request to the scan endpoint with no Authorization header. */
+    private boolean isGuestScan(HttpServletRequest request) {
+        String path = request.getRequestURI();
+        boolean isScan = path != null && path.startsWith("/api/products/scan/");
+        boolean signedIn = request.getHeader("Authorization") != null;
+        return isScan && !signedIn;
+    }
+
+    /** Prefer the app's device id; fall back to IP if the header isn't present. */
+    private String guestScanKey(HttpServletRequest request, String ip) {
+        String deviceId = request.getHeader("X-Device-Id");
+        if (deviceId != null && !deviceId.isBlank()) {
+            return "device:" + deviceId;
+        }
+        return "ip:" + ip;
     }
 }
