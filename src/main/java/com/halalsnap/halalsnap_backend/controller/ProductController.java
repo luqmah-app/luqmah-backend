@@ -1,5 +1,6 @@
 package com.halalsnap.halalsnap_backend.controller;
 
+import com.halalsnap.halalsnap_backend.exception.ResourceNotFoundException;
 import com.halalsnap.halalsnap_backend.model.AppUser;
 import com.halalsnap.halalsnap_backend.model.EmailType;
 import com.halalsnap.halalsnap_backend.model.ManufacturerEmail;
@@ -47,7 +48,7 @@ public class ProductController {
     @GetMapping("/{id}")
     public ResponseEntity<Product> getById(@PathVariable Long id) {
         Product product = productRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Product not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
         return ResponseEntity.ok(product);
     }
 
@@ -95,7 +96,7 @@ public class ProductController {
         String token = authHeader.substring(7);
         String email = jwtService.extractUsername(token);
         AppUser user = appUserRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         List<ScanHistory> history = scanHistoryRepository.findByUserOrderByScannedAtDesc(user);
 
@@ -111,7 +112,7 @@ public class ProductController {
             @PathVariable Long productId,
             @RequestParam String email) {
         Product product = productRepository.findById(productId)
-                .orElseThrow(() -> new RuntimeException("Product not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
         product.setManufacturerEmail(email);
         productRepository.save(product);
         return ResponseEntity.ok("Manufacturer email updated");
@@ -120,7 +121,7 @@ public class ProductController {
     @PostMapping("/{productId}/send-manufacturer-email")
     public ResponseEntity<String> sendManufacturerEmail(@PathVariable Long productId) {
         Product product = productRepository.findById(productId)
-                .orElseThrow(() -> new RuntimeException("Product not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
 
         if (product.getManufacturerEmail() == null) {
             return ResponseEntity.badRequest().body("No manufacturer email set for this product");
@@ -145,7 +146,7 @@ public class ProductController {
         boolean sent = emailService.sendEmail(product.getManufacturerEmail(), subject, body, replyTo);
 
         if (!sent) {
-            return ResponseEntity.status(502).body("Email failed to send — not recorded. Check email service status.");
+            return ResponseEntity.status(502).body("Email failed to send - not recorded. Check email service status.");
         }
 
         ManufacturerEmail emailRecord = new ManufacturerEmail();

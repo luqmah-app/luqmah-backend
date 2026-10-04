@@ -1,5 +1,6 @@
 package com.halalsnap.halalsnap_backend.service;
 
+import com.halalsnap.halalsnap_backend.exception.ResourceNotFoundException;
 import com.halalsnap.halalsnap_backend.model.*;
 import com.halalsnap.halalsnap_backend.repository.AppUserRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
@@ -27,10 +28,10 @@ public class VerdictService {
 
     public void overrideVerdict(Long productId, ProductStatus newStatus, String email) {
         Product product = productRepository.findById(productId)
-                .orElseThrow(() -> new RuntimeException("Product not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
 
         AppUser user = appUserRepository.findByEmail(email)
-                .orElseThrow(() -> new RuntimeException("User not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         ProductStatus oldStatus = product.getStatus();
 

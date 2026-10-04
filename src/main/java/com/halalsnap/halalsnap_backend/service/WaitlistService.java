@@ -1,5 +1,7 @@
 package com.halalsnap.halalsnap_backend.service;
 
+import com.halalsnap.halalsnap_backend.exception.BadRequestException;
+import com.halalsnap.halalsnap_backend.exception.ResourceNotFoundException;
 import com.halalsnap.halalsnap_backend.model.AppUser;
 import com.halalsnap.halalsnap_backend.model.Product;
 import com.halalsnap.halalsnap_backend.model.ProductStatus;
@@ -27,16 +29,16 @@ public class WaitlistService {
         Optional<Product> product = productRepository.findById(productId);
         Optional<AppUser> user = appUserRepository.findByEmail(email);
         if (!product.isPresent()) {
-            throw new RuntimeException("Product not found");
+            throw new ResourceNotFoundException("Product not found");
         }
         if (!user.isPresent()) {
-            throw new RuntimeException("User not found");
+            throw new ResourceNotFoundException("User not found");
         }
         if (!(product.get().getStatus() == ProductStatus.DOUBTFUL)) {
-            throw new RuntimeException("Product is not in doubtful status");
+            throw new BadRequestException("Product is not in doubtful status");
         }
         if (waitlistRepository.existsByProductAndUser(product.get(), user.get())) {
-            throw new RuntimeException("User already in waitlist");
+            throw new BadRequestException("User already in waitlist");
         }
         Waitlist waitlist = new Waitlist();
         waitlist.setProduct(product.get());
