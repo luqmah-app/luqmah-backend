@@ -70,4 +70,14 @@ public class JwtService {
             return false;
         }
     }
+
+    public boolean isEmailVerified(String token) {
+        try {
+            SignedJWT signedJWT = SignedJWT.parse(token);
+            Boolean verified = signedJWT.getJWTClaimsSet().getBooleanClaim("email_verified");
+            return Boolean.TRUE.equals(verified);
+        } catch (Exception e) {
+            return false;
+        }
+    }
 }
