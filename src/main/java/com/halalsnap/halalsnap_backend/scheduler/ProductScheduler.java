@@ -4,6 +4,8 @@ import com.halalsnap.halalsnap_backend.model.Product;
 import com.halalsnap.halalsnap_backend.model.ProductStatus;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
 import com.halalsnap.halalsnap_backend.service.EmailService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -12,6 +14,9 @@ import java.util.List;
 
 @Component
 public class ProductScheduler {
+
+    private static final Logger log = LoggerFactory.getLogger(ProductScheduler.class);
+
     private final ProductRepository productRepository;
     private final EmailService emailService;
 
@@ -28,7 +33,7 @@ public class ProductScheduler {
         for (Product product : expiredProducts) {
             product.setStatus(ProductStatus.UNKNOWN);
             productRepository.save(product);
-            System.out.println("Reset expired product: " + product.getName());
+            log.info("Reset expired product: {}", product.getName());
         }
     }
 
@@ -48,7 +53,7 @@ public class ProductScheduler {
                         "No reply from manufacturer: " + product.getName(),
                         "The manufacturer of " + product.getName() + " (" + product.getManufacturerEmail() + ") has not replied to our halal inquiry. Please follow up."
                 );
-                System.out.println("Admin alerted for no reply: " + product.getName());
+                log.info("Admin alerted for no reply: {}", product.getName());
             }
         }
     }

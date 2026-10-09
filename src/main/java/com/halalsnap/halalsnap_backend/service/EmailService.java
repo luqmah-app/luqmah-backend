@@ -1,5 +1,7 @@
 package com.halalsnap.halalsnap_backend.service;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -10,6 +12,9 @@ import java.util.Map;
 
 @Service
 public class EmailService {
+
+    private static final Logger log = LoggerFactory.getLogger(EmailService.class);
+
     @Value("${RESEND_API_KEY}")
     private String resendApiKey;
 
@@ -47,7 +52,7 @@ public class EmailService {
                     .toBodilessEntity();
             return true;
         } catch (Exception e) {
-            System.err.println("Email sending failed: " + e.getMessage());
+            log.error("Email sending failed: {}", e.getMessage());
             return false;
         }
     }

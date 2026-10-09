@@ -1,6 +1,8 @@
 package com.halalsnap.halalsnap_backend.controller;
 
 import com.halalsnap.halalsnap_backend.service.InboundEmailService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -14,6 +16,9 @@ import org.springframework.web.client.RestClientException;
 @RestController
 @RequestMapping("/api/emails")
 public class EmailInboundController {
+
+    private static final Logger log = LoggerFactory.getLogger(EmailInboundController.class);
+
     private final InboundEmailService inboundEmailService;
 
     public EmailInboundController(InboundEmailService inboundEmailService) {
@@ -31,16 +36,16 @@ public class EmailInboundController {
             boolean recorded = inboundEmailService.processWebhook(rawBody);
             return ResponseEntity.ok(recorded ? "Reply recorded" : "Event ignored (not email.received)");
         } catch (SecurityException e) {
-            System.err.println("Rejected inbound webhook (bad signature): " + e.getMessage());
+            log.error("Rejected inbound webhook (bad signature): {}", e.getMessage());
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage());
         } catch (IllegalArgumentException e) {
-            System.err.println("Rejected inbound webhook (bad payload): " + e.getMessage());
+            log.error("Rejected inbound webhook (bad payload): {}", e.getMessage());
             return ResponseEntity.badRequest().body(e.getMessage());
         } catch (RestClientException e) {
-            System.err.println("Could not fetch received email from Resend: " + e.getMessage());
+            log.error("Could not fetch received email from Resend: {}", e.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body("Could not reach Resend to fetch email content");
         } catch (Exception e) {
-            System.err.println("Unexpected error handling inbound webhook: " + e.getMessage());
+            log.error("Unexpected error handling inbound webhook: {}", e.getMessage());
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Internal error processing webhook");
         }
     }

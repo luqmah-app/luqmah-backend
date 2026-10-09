@@ -14,6 +14,8 @@ import com.halalsnap.halalsnap_backend.repository.ScanHistoryRepository;
 import com.halalsnap.halalsnap_backend.service.EmailService;
 import com.halalsnap.halalsnap_backend.service.JwtService;
 import com.halalsnap.halalsnap_backend.service.ProductService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -24,6 +26,9 @@ import java.util.Optional;
 @RestController
 @RequestMapping("/api/products")
 public class ProductController {
+
+    private static final Logger log = LoggerFactory.getLogger(ProductController.class);
+
     private final ProductService productService;
     private final ProductRepository productRepository;
     private final EmailService emailService;
@@ -74,7 +79,7 @@ public class ProductController {
                     scanHistoryRepository.save(history);
                 }
             } catch (Exception e) {
-                System.err.println("Could not log scan history: " + e.getMessage());
+                log.error("Could not log scan history: {}", e.getMessage());
             }
         }
 

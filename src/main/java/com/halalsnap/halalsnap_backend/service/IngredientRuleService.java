@@ -4,6 +4,8 @@ import com.halalsnap.halalsnap_backend.model.IngredientRule;
 import com.halalsnap.halalsnap_backend.model.ProductStatus;
 import com.halalsnap.halalsnap_backend.repository.IngredientRuleRepository;
 import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.text.Normalizer;
@@ -15,6 +17,8 @@ import java.util.Set;
 
 @Service
 public class IngredientRuleService {
+
+    private static final Logger log = LoggerFactory.getLogger(IngredientRuleService.class);
 
     private static final int MIN_PREFIX_LENGTH = 5;
 
@@ -48,8 +52,7 @@ public class IngredientRuleService {
                 }
             }
         }
-        System.out.println("Loaded " + exactLookup.size() + " ingredient keys, "
-                + keyEntries.size() + " key entries");
+        log.info("Loaded {} ingredient keys, {} key entries", exactLookup.size(), keyEntries.size());
     }
 
     private void registerKey(String rawKey, IngredientRule rule) {
@@ -107,9 +110,6 @@ public class IngredientRuleService {
             // 2. per-word matching against every key
             String[] words = key.split(" ");
             for (KeyEntry entry : keyEntries) {
-                if (matched.contains(entry.key() != null ? entry.rule() : null)) {
-                    // already matched this rule; skip
-                }
                 if (matched.contains(entry.rule())) continue;
 
                 if (wordMatches(words, entry.key())) {

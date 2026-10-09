@@ -12,6 +12,8 @@ import com.halalsnap.halalsnap_backend.model.VerdictHistory;
 import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
 import com.halalsnap.halalsnap_backend.repository.VerdictHistoryRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -29,6 +31,9 @@ import java.util.regex.Pattern;
 
 @Service
 public class InboundEmailService {
+
+    private static final Logger log = LoggerFactory.getLogger(InboundEmailService.class);
+
     private static final Pattern PRODUCT_ID_PATTERN = Pattern.compile("product-(\\d+)@");
     private static final String HMAC_ALGORITHM = "HmacSHA256";
 
@@ -142,7 +147,7 @@ public class InboundEmailService {
 
     private void updateVerdictFromReply(Product product, String replyBody) {
         if (replyBody == null || replyBody.isBlank()) {
-            System.err.println("Inbound reply had no body text; skipping verdict update for product " + product.getId());
+            log.warn("Inbound reply had no body text; skipping verdict update for product {}", product.getId());
             return;
         }
 
@@ -174,7 +179,7 @@ public class InboundEmailService {
                 }
             }
         } catch (Exception e) {
-            System.err.println("Could not parse manufacturer reply for product " + product.getId() + ": " + e.getMessage());
+            log.error("Could not parse manufacturer reply for product {}: {}", product.getId(), e.getMessage());
         }
     }
 
