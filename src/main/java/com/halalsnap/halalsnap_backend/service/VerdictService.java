@@ -55,4 +55,10 @@ public class VerdictService {
 
         waitlistRepository.deleteAll(waitlist);
     }
+
+    public List<VerdictHistory> getHistory(Long productId) {
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        return verdictHistoryRepository.findByProductOrderByChangedAtDesc(product);
+    }
 }

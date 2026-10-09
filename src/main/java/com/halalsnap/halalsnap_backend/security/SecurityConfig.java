@@ -41,6 +41,7 @@ public class SecurityConfig {
                         .requestMatchers("/api/products/search").permitAll()
                         .requestMatchers("/api/products/{id}").permitAll()
                         .requestMatchers("/api/health").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/verdict/history/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/emails/inbound").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/verdict/override/**").hasAnyRole("ADMIN", "SCHOLAR")
                         .requestMatchers(HttpMethod.PATCH, "/api/products/*/manufacturer-email").hasAnyRole("ADMIN", "SCHOLAR")
