@@ -53,7 +53,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
                                     FilterChain filterChain)
             throws ServletException, IOException {
 
-        String ip = request.getRemoteAddr();
+        String ip = clientIp(request);
 
         // 1. general per-minute brake on everything
         Bucket rateBucket = getRateBucket(ip);
@@ -76,6 +76,18 @@ public class RateLimitFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    /**
+     * Real client IP. Behind a proxy (Cloudflare/Render), getRemoteAddr() is the proxy,
+     * so use the first IP in X-Forwarded-For when present.
+     */
+    private String clientIp(HttpServletRequest request) {
+        String forwarded = request.getHeader("X-Forwarded-For");
+        if (forwarded != null && !forwarded.isBlank()) {
+            return forwarded.split(",")[0].trim();
+        }
+        return request.getRemoteAddr();
     }
 
     /** A guest scan = a request to the scan endpoint with no Authorization header. */
