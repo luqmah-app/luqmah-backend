@@ -7,6 +7,7 @@ import com.nimbusds.jose.proc.JWSKeySelector;
 import com.nimbusds.jose.proc.JWSVerificationKeySelector;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
 import com.nimbusds.jwt.proc.ConfigurableJWTProcessor;
 import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 import jakarta.annotation.PostConstruct;
@@ -15,6 +16,7 @@ import org.springframework.stereotype.Service;
 
 import java.net.URL;
 import java.util.Date;
+import java.util.Map;
 
 @Service
 public class JwtService {
@@ -79,9 +81,23 @@ public class JwtService {
 
     public boolean isEmailVerified(String token) {
         try {
-            com.nimbusds.jwt.SignedJWT signedJWT = com.nimbusds.jwt.SignedJWT.parse(token);
-            Boolean verified = signedJWT.getJWTClaimsSet().getBooleanClaim("email_verified");
-            return Boolean.TRUE.equals(verified);
+            SignedJWT signedJWT = SignedJWT.parse(token);
+            JWTClaimsSet claims = signedJWT.getJWTClaimsSet();
+
+            // top-level claim (some tokens)
+            Boolean topLevel = claims.getBooleanClaim("email_verified");
+            if (Boolean.TRUE.equals(topLevel)) {
+                return true;
+            }
+
+            // nested in user_metadata (Supabase's usual location)
+            Object userMetadata = claims.getClaim("user_metadata");
+            if (userMetadata instanceof Map<?, ?> metadata) {
+                Object verified = metadata.get("email_verified");
+                return Boolean.TRUE.equals(verified);
+            }
+
+            return false;
         } catch (Exception e) {
             return false;
         }
