@@ -1,11 +1,15 @@
 package com.halalsnap.halalsnap_backend.service;
 
-import com.nimbusds.jose.JWSVerifier;
-import com.nimbusds.jose.crypto.ECDSAVerifier;
-import com.nimbusds.jose.jwk.ECKey;
-import com.nimbusds.jose.jwk.JWKSet;
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.jwk.source.JWKSource;
+import com.nimbusds.jose.jwk.source.RemoteJWKSet;
+import com.nimbusds.jose.proc.JWSKeySelector;
+import com.nimbusds.jose.proc.JWSVerificationKeySelector;
+import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jwt.JWTClaimsSet;
-import com.nimbusds.jwt.SignedJWT;
+import com.nimbusds.jwt.proc.ConfigurableJWTProcessor;
+import com.nimbusds.jwt.proc.DefaultJWTProcessor;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -24,22 +28,24 @@ public class JwtService {
     @Value("${supabase.jwt.audience}")
     private String expectedAudience;
 
+    // JWT processor with a cached, auto-refreshing JWKS source (built once at startup)
+    private ConfigurableJWTProcessor<SecurityContext> jwtProcessor;
+
+    @PostConstruct
+    public void init() throws Exception {
+        JWKSource<SecurityContext> keySource = new RemoteJWKSet<>(new URL(jwksUrl));
+        JWSKeySelector<SecurityContext> keySelector =
+                new JWSVerificationKeySelector<>(JWSAlgorithm.ES256, keySource);
+
+        ConfigurableJWTProcessor<SecurityContext> processor = new DefaultJWTProcessor<>();
+        processor.setJWSKeySelector(keySelector);
+        this.jwtProcessor = processor;
+    }
+
     public String extractUsername(String token) {
         try {
-            SignedJWT signedJWT = SignedJWT.parse(token);
-
-            JWKSet jwkSet = JWKSet.load(new URL(jwksUrl));
-            ECKey ecKey = (ECKey) jwkSet.getKeyByKeyId(signedJWT.getHeader().getKeyID());
-            if (ecKey == null) {
-                throw new RuntimeException("No matching key found in JWKS");
-            }
-
-            JWSVerifier verifier = new ECDSAVerifier(ecKey.toECPublicKey());
-            if (!signedJWT.verify(verifier)) {
-                throw new RuntimeException("Invalid token signature");
-            }
-
-            JWTClaimsSet claims = signedJWT.getJWTClaimsSet();
+            // verifies signature against the cached JWKS (no network call per request)
+            JWTClaimsSet claims = jwtProcessor.process(token, null);
 
             // issuer check — must be from our Supabase project
             if (!expectedIssuer.equals(claims.getIssuer())) {
@@ -73,7 +79,7 @@ public class JwtService {
 
     public boolean isEmailVerified(String token) {
         try {
-            SignedJWT signedJWT = SignedJWT.parse(token);
+            com.nimbusds.jwt.SignedJWT signedJWT = com.nimbusds.jwt.SignedJWT.parse(token);
             Boolean verified = signedJWT.getJWTClaimsSet().getBooleanClaim("email_verified");
             return Boolean.TRUE.equals(verified);
         } catch (Exception e) {
