@@ -36,6 +36,9 @@ public class Product {
     @Column(name = "ingredient")
     private List<String> flaggedIngredients;
 
+    @Enumerated(EnumType.STRING)
+    private DataSource dataSource;
+
     private LocalDateTime expiresAt;
 
     @CreationTimestamp

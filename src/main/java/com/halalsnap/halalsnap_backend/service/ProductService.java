@@ -1,6 +1,7 @@
 package com.halalsnap.halalsnap_backend.service;
 
 import com.halalsnap.halalsnap_backend.dto.OpenFoodFactsResponse;
+import com.halalsnap.halalsnap_backend.model.DataSource;
 import com.halalsnap.halalsnap_backend.model.EmailType;
 import com.halalsnap.halalsnap_backend.model.ManufacturerEmail;
 import com.halalsnap.halalsnap_backend.model.Product;
@@ -55,6 +56,7 @@ public class ProductService {
         product.setCompany(response.getProduct().getBrands());
         product.setIngredients(response.getProduct().getIngredientsText());
         product.setStatus(ProductStatus.UNKNOWN);
+        product.setDataSource(DataSource.OPEN_FOOD_FACTS);
         product.setExpiresAt(LocalDateTime.now().plusMonths(2));
 
         Product saved = productRepository.save(product);
