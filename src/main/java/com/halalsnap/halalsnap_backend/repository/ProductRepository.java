@@ -2,6 +2,8 @@ package com.halalsnap.halalsnap_backend.repository;
 
 import com.halalsnap.halalsnap_backend.model.Product;
 import com.halalsnap.halalsnap_backend.model.ProductStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDateTime;
@@ -14,8 +16,8 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
 
     List<Product> findByExpiresAtBeforeAndStatusNot(LocalDateTime date, ProductStatus status);
 
-    List<Product> findByNameContainingIgnoreCaseOrCompanyContainingIgnoreCaseOrBarcodeContaining(
-            String name, String company, String barcode
+    Page<Product> findByNameContainingIgnoreCaseOrCompanyContainingIgnoreCaseOrBarcodeContaining(
+            String name, String company, String barcode, Pageable pageable
     );
 
 }

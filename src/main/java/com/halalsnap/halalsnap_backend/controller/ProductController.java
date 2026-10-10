@@ -16,11 +16,13 @@ import com.halalsnap.halalsnap_backend.service.JwtService;
 import com.halalsnap.halalsnap_backend.service.ProductService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Optional;
 
 @RestController
@@ -87,27 +89,31 @@ public class ProductController {
     }
 
     @GetMapping("/search")
-    public ResponseEntity<List<Product>> search(@RequestParam String query) {
-        List<Product> results = productRepository
+    public ResponseEntity<Page<Product>> search(@RequestParam String query,
+                                                @RequestParam(defaultValue = "0") int page,
+                                                @RequestParam(defaultValue = "20") int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        Page<Product> results = productRepository
                 .findByNameContainingIgnoreCaseOrCompanyContainingIgnoreCaseOrBarcodeContaining(
-                        query, query, query
+                        query, query, query, pageable
                 );
         return ResponseEntity.ok(results);
     }
 
     @GetMapping("/history")
-    public ResponseEntity<List<Product>> getHistory(
-            @RequestHeader("Authorization") String authHeader) {
+    public ResponseEntity<Page<Product>> getHistory(
+            @RequestHeader("Authorization") String authHeader,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
         String token = authHeader.substring(7);
         String email = jwtService.extractUsername(token);
         AppUser user = appUserRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        List<ScanHistory> history = scanHistoryRepository.findByUserOrderByScannedAtDesc(user);
-
-        List<Product> products = history.stream()
-                .map(ScanHistory::getProduct)
-                .toList();
+        Pageable pageable = PageRequest.of(page, size);
+        Page<Product> products = scanHistoryRepository
+                .findByUserOrderByScannedAtDesc(user, pageable)
+                .map(ScanHistory::getProduct);
 
         return ResponseEntity.ok(products);
     }
