@@ -1,4 +1,4 @@
-﻿# 🌙 Luqmah Backend
+# 🌙 Luqmah Backend
 
 Spring Boot REST API for **Luqmah** (لقمة) — a halal food ingredient scanner. Scan verdicts come from a scholar-curated ingredient rules table; AI is used only for reading manufacturer email replies.
 
@@ -19,7 +19,7 @@ Product verdicts are decided by a **scholar-curated ingredient rules table** (`i
 - Verdict combination is strictest-wins: any HARAM ingredient → product HARAM; else any DOUBTFUL → product DOUBTFUL; else HALAL.
 - Matching is done in-memory (loaded once at startup) and is layered for correctness: exact match, then whole-word match, then guarded prefix match (catches plurals/variants like "lécithines" → Lecithin), with accent-stripping and a small exceptions list to avoid false positives (e.g. "maltodextrin" is not flagged as "malt").
 
-AI (the separate `luqmah-ai` service) is now used for **one thing only**: parsing manufacturer email replies (`/parse-reply`). It is **not** called during scans.
+AI (the separate `luqmah-ai` service) is used for **one thing only**: parsing manufacturer email replies (`/parse-reply`). It is **not** called during scans.
 
 ---
 
@@ -28,9 +28,10 @@ AI (the separate `luqmah-ai` service) is now used for **one thing only**: parsin
 - Java 17
 - Spring Boot 4.x
 - PostgreSQL (Supabase-hosted)
-- Spring Security + Supabase JWT verification (JWKS)
-- Bucket4j rate limiting
+- Spring Security + Supabase JWT verification (cached JWKS, issuer + audience checks)
+- Bucket4j rate limiting (general brake + guest scan cap)
 - Resend (email — outbound sending **and** inbound receiving)
+- SLF4J logging
 - Deployed on Render (Docker)
 
 ---
@@ -72,7 +73,11 @@ cd HalalSnap-Backend
 | `INBOUND_EMAIL_DOMAIN` | Domain manufacturer replies route through, e.g. `reply.luqmah.app` (requires a Resend receiving domain with MX records). Defaults to `reply.localhost` if unset. |
 | `RESEND_API_URL` | Base URL for the Resend API. Defaults to `https://api.resend.com` — only override for local testing against a stub. |
 
-The Supabase project's JWKS URL is hardcoded in `application.properties` (`supabase.jwks.url`) rather than being an env var — update it there if you're pointing at a different Supabase project.
+The following are set in `application.properties` (not env vars), tied to the Supabase project — update them there if you point at a different project:
+
+- `supabase.jwks.url` — the project's public JWKS endpoint, used to fetch the signing keys (cached in memory after first fetch)
+- `supabase.jwt.issuer` — the expected token issuer, e.g. `https://<project-ref>.supabase.co/auth/v1`. Verified on every token.
+- `supabase.jwt.audience` — the expected audience, normally `authenticated`. Verified on every token.
 
 **Note on the database connection pool:** `application.properties` caps the Hikari pool at `spring.datasource.hikari.maximum-pool-size=5`. Supabase's free tier allows only 15 total connections, and during a deploy the old and new instances run simultaneously — without this cap, two instances at the default pool size exhaust the limit and the new deploy crashes on boot with `EMAXCONNSESSION`.
 
@@ -102,10 +107,43 @@ Used by UptimeRobot to keep both the Render service and the Supabase database wa
 Auth is handled by Supabase, not this API — there's no register/login endpoint here. The flow:
 
 1. The client signs up/logs in directly against Supabase (`supabase.auth.signUp` / `signInWithPassword`), getting a Supabase-issued JWT
-2. The client `POST`s that token to `/api/auth/sync`, which verifies it against Supabase's JWKS endpoint and creates (or fetches) a matching `AppUser` row — new users default to the `USER` role
+2. The client `POST`s that token to `/api/auth/sync`, which verifies it and creates (or fetches) a matching `AppUser` row — new users default to the `USER` role
 3. The client sends that same token as `Authorization: Bearer <token>` on every authenticated request; `JwtFilter` verifies it and loads the caller's real role from the `AppUser` table for authorization
 
+**Token verification** checks, on every request:
+- **Signature** — verified against Supabase's JWKS. The keys are fetched once and **cached in memory** (auto-refreshing if Supabase rotates them), so there is no network call per request.
+- **Issuer** (`iss`) — must match `supabase.jwt.issuer` (confirms the token came from our Supabase project).
+- **Audience** (`aud`) — must contain `supabase.jwt.audience` (normally `authenticated`).
+- **Expiry** (`exp`) — must be in the future.
+
 There's currently no endpoint to promote a user to `ADMIN`/`SCHOLAR` — do it directly in the database (`UPDATE app_users SET role = 'ADMIN' WHERE email = '...'`). Role changes take effect on the next request; no new token is needed since role is looked up fresh from the database each time, not baked into the JWT.
+
+---
+
+## 🚦 Rate Limiting
+
+Two independent limits are applied by `RateLimitFilter` (in-memory buckets via Bucket4j):
+
+1. **General brake** — 30 requests/minute per client, across all endpoints. Returns `429 "Too many requests - please slow down"` when exceeded.
+2. **Guest scan cap** — 10 scans/day for **unauthenticated** requests to `/api/products/scan/**`. Signed-in users (any `Authorization` header present) bypass this entirely → unlimited scans. Returns `429 "Daily scan limit reached. Sign in for unlimited scans."` when exceeded.
+
+The guest cap is keyed on, in order of preference:
+- the `X-Device-Id` request header (sent by the mobile app, when present), else
+- the real client IP, read from `X-Forwarded-For` (the proxy/Cloudflare sets this; `getRemoteAddr()` would only see the proxy), falling back to `getRemoteAddr()` when there's no proxy.
+
+> Buckets are in-memory, so counts reset on an app restart and aren't shared across multiple instances. Fine for a single free-tier instance; move to a shared store (e.g. Redis) at scale.
+
+---
+
+## ⚠️ Error Responses
+
+A global exception handler (`@RestControllerAdvice`) returns clean JSON instead of stack traces:
+
+- Resource not found → `404` with `{"error": "..."}` (e.g. a missing product or user)
+- Bad request / invalid state → `400` with `{"error": "..."}` (e.g. joining a waitlist for a non-doubtful product, or an unverified email)
+- Anything unexpected → `500` with `{"error": "An unexpected error occurred"}` (the real cause is logged, not exposed)
+
+The inbound email webhook handles its own error responses inline (`401`/`400`/`502`) and is not covered by the global handler.
 
 ---
 
@@ -116,7 +154,7 @@ There's currently no endpoint to promote a user to `ADMIN`/`SCHOLAR` — do it d
 #### `POST /api/auth/sync`
 Verifies the Supabase-issued token and creates the caller's `AppUser` row if one doesn't exist yet. Call this once right after a client-side Supabase sign up/sign in.
 
-**🔒 Auth:** Required (a valid Supabase JWT)
+**🔒 Auth:** Required (a valid Supabase JWT) — this is the only `/api/auth/**` route that is public to call; it must be reachable before the user row exists.
 
 **Response:**
 ```json
@@ -150,7 +188,7 @@ Possible roles: `USER`, `ADMIN`, `SCHOLAR`
 #### `GET /api/products/scan/{barcode}`
 Scan a product by barcode. If not in the database, fetches it from Open Food Facts and evaluates its ingredients against the **ingredient rules table** (no AI). Optionally records scan history if a token is provided.
 
-**🔓 Auth:** Optional (send token to record history)
+**🔓 Auth:** Optional (send token to record history). Guests are capped at 10 scans/day; signed-in users are unlimited (see **Rate Limiting**).
 
 **Example:** `GET /api/products/scan/3017624010701`
 
@@ -165,6 +203,7 @@ Scan a product by barcode. If not in the database, fetches it from Open Food Fac
   "status": "DOUBTFUL",
   "verdictReason": "Lecithin: Emulsifier; sources mainly soybean and egg yolk; Vanillin: Vanilla flavoring agent",
   "flaggedIngredients": ["Lecithin", "Vanillin"],
+  "dataSource": "OPEN_FOOD_FACTS",
   "manufacturerEmail": null,
   "createdAt": "2026-06-16T00:00:00",
   "expiresAt": "2026-08-16T00:00:00"
@@ -182,7 +221,7 @@ Get a product by its database ID.
 
 **Example:** `GET /api/products/1`
 
-**Response:** Same as scan response above.
+**Response:** Same as scan response above. Returns `404` with `{"error": "Product not found"}` if the ID doesn't exist.
 
 ---
 
@@ -228,7 +267,7 @@ Only works if the product is DOUBTFUL, has a manufacturer email set, and hasn't 
 
 **Example:** `POST /api/products/1/send-manufacturer-email`
 
-**Response:** `"Manufacturer email sent"`, or an error message explaining why it couldn't be sent (e.g. `502 Email failed to send — not recorded`).
+**Response:** `"Manufacturer email sent"`, or an error message explaining why it couldn't be sent (e.g. `502 Email failed to send - not recorded`).
 
 ---
 
@@ -263,24 +302,25 @@ This closes the manufacturer feedback loop end to end:
 #### `POST /api/waitlist/join/{productId}`
 Join the waitlist for a DOUBTFUL product. The user will be emailed when the verdict is resolved.
 
-**🔒 Auth:** Required
+**🔒 Auth:** Required — **and the user's email must be verified** (since joining commits us to emailing them). The `email_verified` claim is read from the token (checked at the top level and, as Supabase places it, inside `user_metadata`). An unverified user gets `400 {"error": "Please verify your email before joining the waitlist"}`.
 
 **Example:** `POST /api/waitlist/join/1`
 
 **Response:** `"Successfully joined the waitlist"`
 
-**Errors:**
-- Product not found
-- User not found
-- Product is not DOUBTFUL
-- User already on waitlist
+**Errors (all returned as `{"error": "..."}`):**
+- `404` Product not found
+- `404` User not found
+- `400` Product is not in doubtful status
+- `400` User already in waitlist
+- `400` Email not verified
 
 ---
 
 ### ⚖️ Verdict
 
 #### `POST /api/verdict/override/{productId}?newStatus={status}`
-Manually override a product's halal verdict. Logs to `VerdictHistory` (with the acting user as `changedBy`) and emails all waitlisted users if the status changes from DOUBTFUL to HALAL or HARAM.
+Manually override a product's halal verdict. Logs to `VerdictHistory` (with the acting user as `changedBy`) and emails all waitlisted users if the status changes.
 
 **🔒 Auth:** Required (ADMIN or SCHOLAR role)
 
@@ -291,6 +331,29 @@ Possible values for `newStatus`: `HALAL`, `HARAM`, `DOUBTFUL`, `UNKNOWN`
 **Response:** `"Verdict updated successfully"`
 
 > Verdict changes come from two sources: **manual overrides** here (a real user in `changedBy`) and **automated updates** from the manufacturer reply loop (`changedBy = null`). Both are recorded in `VerdictHistory`.
+
+---
+
+#### `GET /api/verdict/history/{productId}`
+Get the verdict change history for a product, most recent first. Exposes the `VerdictHistory` rows written by overrides and the reply loop — useful for showing users how a verdict evolved.
+
+**🔓 Auth:** Not required (public)
+
+**Example:** `GET /api/verdict/history/1`
+
+**Response:** Array of `VerdictHistory` objects (empty array if the product has had no verdict changes). Returns `404 {"error": "Product not found"}` if the product doesn't exist.
+
+```json
+[
+  {
+    "id": 1,
+    "previousStatus": "DOUBTFUL",
+    "newStatus": "HALAL",
+    "changedBy": null,
+    "changedAt": "2026-08-21T19:10:32"
+  }
+]
+```
 
 ---
 
@@ -307,6 +370,7 @@ Possible values for `newStatus`: `HALAL`, `HARAM`, `DOUBTFUL`, `UNKNOWN`
 | `status` | Enum | `UNKNOWN`, `HALAL`, `HARAM`, `DOUBTFUL` |
 | `verdictReason` | String | Explanation for the current verdict (from the matched ingredient rules, or from a manufacturer reply / manual override) |
 | `flaggedIngredients` | List&lt;String&gt; | The flagged ingredients driving a DOUBTFUL/HARAM verdict |
+| `dataSource` | Enum | Where the product data came from: `OPEN_FOOD_FACTS` (default on scan), `MANUAL`, or `MANUFACTURER`. May be null on products created before this field existed. |
 | `manufacturerEmail` | String | Contact email for outreach (currently null on normal scans — see phase 2 note) |
 | `createdAt` | DateTime | When first scanned |
 | `expiresAt` | DateTime | When verdict expires (2 months after scan) |
@@ -359,7 +423,9 @@ The scholar-curated table that drives scan verdicts. Seeded on first startup fro
 
 - **Base URL:** `https://luqmah-backend.onrender.com` (production) or `http://localhost:8080` (local)
 - **Auth:** clients handle sign-in through Supabase directly, then send the Supabase JWT as `Authorization: Bearer <token>`. Native (Kotlin/Swift) apps can use a Supabase client SDK or hit Supabase's auth REST endpoints directly. You'll need the Supabase **project URL** and **anon key** (the anon key is safe to ship in a client app).
+- **Guest scan limit:** unauthenticated scans are capped at 10/day. To make this per-device (so it's not shared across a network's IP), the app should send a stable per-install UUID as the `X-Device-Id` header on requests; signed-in users are never limited.
 - **CORS:** only affects browser clients. Native mobile apps are **not** subject to CORS — ignore any CORS setup, it doesn't apply to you. For a web client, the allowed origin is controlled by the backend's `FRONTEND_URL`.
+- **Errors:** non-2xx responses return JSON `{"error": "message"}` with an appropriate status code (404 not found, 400 bad request, etc.) — parse the `error` field for a user-facing message.
 - The scan endpoint is public (no token needed), but send a token to record scan history.
 - Scans are resolved from the ingredient rules table and do **not** require the AI service to be running. The AI service is only needed for the manufacturer reply loop.
 - Tokens are Supabase-issued; expiry and refresh are governed by your Supabase project's session settings, not this API.
