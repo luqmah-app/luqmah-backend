@@ -44,6 +44,7 @@ public class SecurityConfig {
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/verdict/history/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/emails/inbound").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/verdict/override/**").hasAnyRole("ADMIN", "SCHOLAR")
                         .requestMatchers(HttpMethod.PATCH, "/api/products/*/manufacturer-email").hasAnyRole("ADMIN", "SCHOLAR")
                         .requestMatchers(HttpMethod.POST, "/api/products/*/send-manufacturer-email").hasAnyRole("ADMIN", "SCHOLAR")
