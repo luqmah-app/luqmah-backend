@@ -7,6 +7,7 @@ import com.halalsnap.halalsnap_backend.model.ProductStatus;
 import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
 import com.halalsnap.halalsnap_backend.service.EmailService;
+import com.halalsnap.halalsnap_backend.service.IngredientRuleService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -23,24 +24,56 @@ public class ProductScheduler {
     private final ProductRepository productRepository;
     private final ManufacturerEmailRepository manufacturerEmailRepository;
     private final EmailService emailService;
+    private final IngredientRuleService ingredientRuleService;
 
     public ProductScheduler(ProductRepository productRepository,
                             ManufacturerEmailRepository manufacturerEmailRepository,
-                            EmailService emailService) {
+                            EmailService emailService,
+                            IngredientRuleService ingredientRuleService) {
         this.productRepository = productRepository;
         this.manufacturerEmailRepository = manufacturerEmailRepository;
         this.emailService = emailService;
+        this.ingredientRuleService = ingredientRuleService;
     }
 
+    /**
+     * Re-check expired products against the current rules table (free, no AI).
+     * - Resolves to HALAL/HARAM  -> update verdict, extend expiry, clear re-verifying.
+     * - Comes back DOUBTFUL      -> keep the last-known verdict, flag as re-verifying,
+     *                               extend expiry. (Manufacturer outreach handles it from here.)
+     * Nothing is ever reset to UNKNOWN.
+     */
     @Scheduled(cron = "0 0 0 * * *")
     public void checkExpiredProducts() {
         List<Product> expiredProducts = productRepository
                 .findByExpiresAtBeforeAndStatusNot(LocalDateTime.now(), ProductStatus.UNKNOWN);
 
         for (Product product : expiredProducts) {
-            product.setStatus(ProductStatus.UNKNOWN);
+            if (product.getIngredients() == null || product.getIngredients().isEmpty()) {
+                // nothing to re-evaluate; just push expiry out
+                product.setExpiresAt(LocalDateTime.now().plusMonths(2));
+                productRepository.save(product);
+                continue;
+            }
+
+            IngredientRuleService.VerdictResult verdict =
+                    ingredientRuleService.evaluate(product.getIngredients());
+
+            if (verdict.status() == ProductStatus.DOUBTFUL) {
+                // keep the last-known verdict visible, flag that we're re-checking
+                product.setReVerifying(true);
+                log.info("Re-verifying (still doubtful): {}", product.getName());
+            } else {
+                // confident result: refresh the verdict and clear the flag
+                product.setStatus(verdict.status());
+                product.setVerdictReason(verdict.reason());
+                product.setFlaggedIngredients(verdict.flaggedIngredients());
+                product.setReVerifying(false);
+                log.info("Re-verified {} -> {}", product.getName(), verdict.status());
+            }
+
+            product.setExpiresAt(LocalDateTime.now().plusMonths(2));
             productRepository.save(product);
-            log.info("Reset expired product: {}", product.getName());
         }
     }
 
@@ -72,7 +105,6 @@ public class ProductScheduler {
                                 + ") has not replied to our halal inquiry after 7 days. Please follow up."
                 );
 
-                // record the alert so we don't send it again tomorrow
                 ManufacturerEmail alert = new ManufacturerEmail();
                 alert.setProduct(product);
                 alert.setEmailType(EmailType.ADMIN_ALERT);

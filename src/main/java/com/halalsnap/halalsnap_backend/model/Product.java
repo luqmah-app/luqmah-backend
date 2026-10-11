@@ -39,6 +39,9 @@ public class Product {
     @Enumerated(EnumType.STRING)
     private DataSource dataSource;
 
+    // true when the verdict has expired and is being re-checked (last-known verdict still shown)
+    private boolean reVerifying = false;
+
     private LocalDateTime expiresAt;
 
     @CreationTimestamp
