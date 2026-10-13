@@ -21,16 +21,19 @@ public class ProductService {
     private final EmailService emailService;
     private final ManufacturerEmailRepository emailRepository;
     private final IngredientRuleService ingredientRuleService;
+    private final HunterService hunterService;
 
     public ProductService(ProductRepository productRepository,
                           ManufacturerEmailRepository emailRepository,
                           EmailService emailService,
-                          IngredientRuleService ingredientRuleService) {
+                          IngredientRuleService ingredientRuleService,
+                          HunterService hunterService) {
         this.productRepository = productRepository;
         this.emailRepository = emailRepository;
         this.restClient = RestClient.create();
         this.emailService = emailService;
         this.ingredientRuleService = ingredientRuleService;
+        this.hunterService = hunterService;
     }
 
     public Product scanProduct(String barcode) {
@@ -68,6 +71,13 @@ public class ProductService {
             saved.setStatus(verdict.status());
             saved.setVerdictReason(verdict.reason());
             saved.setFlaggedIngredients(verdict.flaggedIngredients());
+
+            // doubtful and no contact yet: try to find the manufacturer's email
+            if (saved.getStatus() == ProductStatus.DOUBTFUL && saved.getManufacturerEmail() == null) {
+                hunterService.findCompanyEmail(saved.getCompany())
+                        .ifPresent(saved::setManufacturerEmail);
+            }
+
             saved = productRepository.save(saved);
 
             boolean emailAlreadySent = emailRepository.existsByProductAndEmailType(saved, EmailType.OUTGOING);

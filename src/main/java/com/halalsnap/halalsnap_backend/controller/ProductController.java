@@ -23,6 +23,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 @RestController
@@ -129,8 +130,14 @@ public class ProductController {
         return ResponseEntity.ok("Manufacturer email updated");
     }
 
+    /**
+     * Sends the outreach email. If the manufacturer was already contacted, pass resend=true
+     * (e.g. after fixing a bad email). A resend updates the existing outreach record's send time
+     * and clears old no-reply alerts, so the 7-day no-reply clock restarts.
+     */
     @PostMapping("/{productId}/send-manufacturer-email")
-    public ResponseEntity<String> sendManufacturerEmail(@PathVariable Long productId) {
+    public ResponseEntity<String> sendManufacturerEmail(@PathVariable Long productId,
+                                                        @RequestParam(defaultValue = "false") boolean resend) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
 
@@ -142,8 +149,12 @@ public class ProductController {
             return ResponseEntity.badRequest().body("Product is not DOUBTFUL");
         }
 
-        if (manufacturerEmailRepository.existsByProductAndEmailType(product, EmailType.OUTGOING)) {
-            return ResponseEntity.badRequest().body("Manufacturer has already been contacted for this product");
+        List<ManufacturerEmail> previous = manufacturerEmailRepository
+                .findByProductAndEmailType(product, EmailType.OUTGOING);
+
+        if (!previous.isEmpty() && !resend) {
+            return ResponseEntity.badRequest()
+                    .body("Manufacturer has already been contacted for this product. Use resend=true to send again.");
         }
 
         String subject = "Halal Status Inquiry - " + product.getName();
@@ -160,7 +171,7 @@ public class ProductController {
             return ResponseEntity.status(502).body("Email failed to send - not recorded. Check email service status.");
         }
 
-        ManufacturerEmail emailRecord = new ManufacturerEmail();
+        ManufacturerEmail emailRecord = previous.isEmpty() ? new ManufacturerEmail() : previous.get(0);
         emailRecord.setProduct(product);
         emailRecord.setEmailType(EmailType.OUTGOING);
         emailRecord.setSubject(subject);
@@ -168,6 +179,12 @@ public class ProductController {
         emailRecord.setSentAt(LocalDateTime.now());
         manufacturerEmailRepository.save(emailRecord);
 
-        return ResponseEntity.ok("Manufacturer email sent");
+        if (!previous.isEmpty()) {
+            // restart the no-reply clock for the new address
+            manufacturerEmailRepository.deleteAll(
+                    manufacturerEmailRepository.findByProductAndEmailType(product, EmailType.ADMIN_ALERT));
+        }
+
+        return ResponseEntity.ok(previous.isEmpty() ? "Manufacturer email sent" : "Manufacturer email resent");
     }
 }

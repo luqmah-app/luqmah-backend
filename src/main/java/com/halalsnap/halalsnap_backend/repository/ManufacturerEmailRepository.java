@@ -11,6 +11,12 @@ import java.util.List;
 public interface ManufacturerEmailRepository extends JpaRepository<ManufacturerEmail, Long> {
     boolean existsByProductAndEmailType(Product product, EmailType emailType);
 
-    // outgoing emails sent before a cutoff — products awaiting a reply
+    // outgoing emails sent before a cutoff, for the no-reply alert
     List<ManufacturerEmail> findByEmailTypeAndSentAtBefore(EmailType emailType, LocalDateTime cutoff);
+
+    // all emails of one type, oldest first, for the admin no-reply list
+    List<ManufacturerEmail> findByEmailTypeOrderBySentAtAsc(EmailType emailType);
+
+    // one product's emails of one type, for resends
+    List<ManufacturerEmail> findByProductAndEmailType(Product product, EmailType emailType);
 }

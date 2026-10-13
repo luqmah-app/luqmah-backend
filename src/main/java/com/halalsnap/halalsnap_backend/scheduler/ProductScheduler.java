@@ -10,6 +10,7 @@ import com.halalsnap.halalsnap_backend.service.EmailService;
 import com.halalsnap.halalsnap_backend.service.IngredientRuleService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -20,6 +21,9 @@ import java.util.List;
 public class ProductScheduler {
 
     private static final Logger log = LoggerFactory.getLogger(ProductScheduler.class);
+
+    @Value("${ADMIN_ALERT_EMAIL:admin@luqmah.app}")
+    private String adminAlertEmail;
 
     private final ProductRepository productRepository;
     private final ManufacturerEmailRepository manufacturerEmailRepository;
@@ -39,8 +43,7 @@ public class ProductScheduler {
     /**
      * Re-check expired products against the current rules table (free, no AI).
      * - Resolves to HALAL/HARAM  -> update verdict, extend expiry, clear re-verifying.
-     * - Comes back DOUBTFUL      -> keep the last-known verdict, flag as re-verifying,
-     *                               extend expiry. (Manufacturer outreach handles it from here.)
+     * - Comes back DOUBTFUL      -> keep the last-known verdict, flag as re-verifying, extend expiry.
      * Nothing is ever reset to UNKNOWN.
      */
     @Scheduled(cron = "0 0 0 * * *")
@@ -50,7 +53,6 @@ public class ProductScheduler {
 
         for (Product product : expiredProducts) {
             if (product.getIngredients() == null || product.getIngredients().isEmpty()) {
-                // nothing to re-evaluate; just push expiry out
                 product.setExpiresAt(LocalDateTime.now().plusMonths(2));
                 productRepository.save(product);
                 continue;
@@ -60,11 +62,9 @@ public class ProductScheduler {
                     ingredientRuleService.evaluate(product.getIngredients());
 
             if (verdict.status() == ProductStatus.DOUBTFUL) {
-                // keep the last-known verdict visible, flag that we're re-checking
                 product.setReVerifying(true);
                 log.info("Re-verifying (still doubtful): {}", product.getName());
             } else {
-                // confident result: refresh the verdict and clear the flag
                 product.setStatus(verdict.status());
                 product.setVerdictReason(verdict.reason());
                 product.setFlaggedIngredients(verdict.flaggedIngredients());
@@ -99,7 +99,7 @@ public class ProductScheduler {
 
             if (!hasReply && !alreadyAlerted && product.getStatus() == ProductStatus.DOUBTFUL) {
                 emailService.sendEmail(
-                        System.getenv("RESEND_FROM_EMAIL"),
+                        adminAlertEmail,
                         "No reply from manufacturer: " + product.getName(),
                         "The manufacturer of " + product.getName() + " (" + product.getManufacturerEmail()
                                 + ") has not replied to our halal inquiry after 7 days. Please follow up."
