@@ -22,9 +22,9 @@ public class ProductService {
     private final EmailService emailService;
     private final ManufacturerEmailRepository emailRepository;
     private final IngredientRuleService ingredientRuleService;
-    private final HunterService hunterService;
+    private final CompanyContactService companyContactService;
 
-    // paused by default until email scoring is built
+    // master switch for automatic outreach
     @Value("${OUTREACH_AUTO_SEND:false}")
     private boolean outreachAutoSend;
 
@@ -32,13 +32,13 @@ public class ProductService {
                           ManufacturerEmailRepository emailRepository,
                           EmailService emailService,
                           IngredientRuleService ingredientRuleService,
-                          HunterService hunterService) {
+                          CompanyContactService companyContactService) {
         this.productRepository = productRepository;
         this.emailRepository = emailRepository;
         this.restClient = RestClient.create();
         this.emailService = emailService;
         this.ingredientRuleService = ingredientRuleService;
-        this.hunterService = hunterService;
+        this.companyContactService = companyContactService;
     }
 
     public Product scanProduct(String barcode) {
@@ -77,10 +77,15 @@ public class ProductService {
             saved.setVerdictReason(verdict.reason());
             saved.setFlaggedIngredients(verdict.flaggedIngredients());
 
-            // doubtful and no contact yet: try to find the manufacturer's email
+            // doubtful and no contact yet: find the manufacturer's email
+            boolean contactTrusted = false;
             if (saved.getStatus() == ProductStatus.DOUBTFUL && saved.getManufacturerEmail() == null) {
-                hunterService.findCompanyEmail(saved.getCompany())
-                        .ifPresent(saved::setManufacturerEmail);
+                Optional<CompanyContactService.ContactPick> pick =
+                        companyContactService.resolve(saved.getCompany());
+                if (pick.isPresent()) {
+                    saved.setManufacturerEmail(pick.get().email());
+                    contactTrusted = pick.get().autoSend();
+                }
             }
 
             saved = productRepository.save(saved);
@@ -88,6 +93,7 @@ public class ProductService {
             boolean emailAlreadySent = emailRepository.existsByProductAndEmailType(saved, EmailType.OUTGOING);
 
             if (outreachAutoSend
+                    && contactTrusted
                     && saved.getStatus() == ProductStatus.DOUBTFUL
                     && saved.getManufacturerEmail() != null
                     && !emailAlreadySent) {

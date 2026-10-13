@@ -11,6 +11,7 @@ import com.halalsnap.halalsnap_backend.repository.AppUserRepository;
 import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
 import com.halalsnap.halalsnap_backend.repository.ScanHistoryRepository;
+import com.halalsnap.halalsnap_backend.service.CompanyContactService;
 import com.halalsnap.halalsnap_backend.service.EmailService;
 import com.halalsnap.halalsnap_backend.service.JwtService;
 import com.halalsnap.halalsnap_backend.service.ProductService;
@@ -39,11 +40,12 @@ public class ProductController {
     private final ScanHistoryRepository scanHistoryRepository;
     private final AppUserRepository appUserRepository;
     private final JwtService jwtService;
+    private final CompanyContactService companyContactService;
 
     public ProductController(ProductService productService, ProductRepository productRepository,
                              EmailService emailService, ManufacturerEmailRepository manufacturerEmailRepository,
                              ScanHistoryRepository scanHistoryRepository, AppUserRepository appUserRepository,
-                             JwtService jwtService) {
+                             JwtService jwtService, CompanyContactService companyContactService) {
         this.productService = productService;
         this.productRepository = productRepository;
         this.emailService = emailService;
@@ -51,6 +53,7 @@ public class ProductController {
         this.scanHistoryRepository = scanHistoryRepository;
         this.appUserRepository = appUserRepository;
         this.jwtService = jwtService;
+        this.companyContactService = companyContactService;
     }
 
     @GetMapping("/{id}")
@@ -119,14 +122,24 @@ public class ProductController {
         return ResponseEntity.ok(products);
     }
 
+    /**
+     * Sets a product's manufacturer email. Pass saveForCompany (e.g. "Ferrero") to also save it
+     * as that company's checked email, so future products from that company use it too.
+     */
     @PatchMapping("/{productId}/manufacturer-email")
     public ResponseEntity<String> updateManufacturerEmail(
             @PathVariable Long productId,
-            @RequestParam String email) {
+            @RequestParam String email,
+            @RequestParam(required = false) String saveForCompany) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
         product.setManufacturerEmail(email);
         productRepository.save(product);
+
+        if (saveForCompany != null && !saveForCompany.isBlank()) {
+            companyContactService.saveManual(saveForCompany, email);
+            return ResponseEntity.ok("Manufacturer email updated and saved for " + saveForCompany);
+        }
         return ResponseEntity.ok("Manufacturer email updated");
     }
 

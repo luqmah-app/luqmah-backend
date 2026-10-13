@@ -1,7 +1,9 @@
 package com.halalsnap.halalsnap_backend.controller;
 
+import com.halalsnap.halalsnap_backend.exception.BadRequestException;
 import com.halalsnap.halalsnap_backend.exception.ResourceNotFoundException;
 import com.halalsnap.halalsnap_backend.model.AppUser;
+import com.halalsnap.halalsnap_backend.model.CompanyContact;
 import com.halalsnap.halalsnap_backend.model.EmailType;
 import com.halalsnap.halalsnap_backend.model.ManufacturerEmail;
 import com.halalsnap.halalsnap_backend.model.Product;
@@ -9,6 +11,8 @@ import com.halalsnap.halalsnap_backend.model.ProductStatus;
 import com.halalsnap.halalsnap_backend.model.UserRole;
 import com.halalsnap.halalsnap_backend.repository.AppUserRepository;
 import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
+import com.halalsnap.halalsnap_backend.repository.ProductRepository;
+import com.halalsnap.halalsnap_backend.service.CompanyContactService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,11 +27,17 @@ public class AdminController {
 
     private final AppUserRepository appUserRepository;
     private final ManufacturerEmailRepository manufacturerEmailRepository;
+    private final ProductRepository productRepository;
+    private final CompanyContactService companyContactService;
 
     public AdminController(AppUserRepository appUserRepository,
-                           ManufacturerEmailRepository manufacturerEmailRepository) {
+                           ManufacturerEmailRepository manufacturerEmailRepository,
+                           ProductRepository productRepository,
+                           CompanyContactService companyContactService) {
         this.appUserRepository = appUserRepository;
         this.manufacturerEmailRepository = manufacturerEmailRepository;
+        this.productRepository = productRepository;
+        this.companyContactService = companyContactService;
     }
 
     @PatchMapping("/users/{email}/role")
@@ -70,6 +80,45 @@ public class AdminController {
         return ResponseEntity.ok(result);
     }
 
+    /**
+     * Doubtful products that have a manufacturer email but no outreach sent yet,
+     * e.g. low-scoring Hunter picks waiting for review, or auto-send turned off.
+     */
+    @GetMapping("/outreach/pending")
+    public ResponseEntity<List<PendingOutreach>> pendingOutreach() {
+        List<PendingOutreach> result = productRepository
+                .findByStatusAndManufacturerEmailIsNotNull(ProductStatus.DOUBTFUL)
+                .stream()
+                .filter(product -> !manufacturerEmailRepository.existsByProductAndEmailType(product, EmailType.OUTGOING))
+                .map(product -> new PendingOutreach(
+                        product.getId(),
+                        product.getName(),
+                        product.getCompany(),
+                        product.getBarcode(),
+                        product.getManufacturerEmail()))
+                .toList();
+
+        return ResponseEntity.ok(result);
+    }
+
+    @GetMapping("/company-contacts")
+    public ResponseEntity<List<CompanyContact>> listCompanyContacts() {
+        return ResponseEntity.ok(companyContactService.listAll());
+    }
+
+    /** Saves a human-checked email for a company. It beats Hunter from now on. */
+    @PutMapping("/company-contacts")
+    public ResponseEntity<CompanyContact> setCompanyContact(@RequestBody SetContactRequest request) {
+        if (request == null || request.companyName() == null || request.companyName().isBlank()) {
+            throw new BadRequestException("companyName is required");
+        }
+        if (request.email() == null || !request.email().contains("@")) {
+            throw new BadRequestException("A valid email is required");
+        }
+        CompanyContact saved = companyContactService.saveManual(request.companyName(), request.email());
+        return ResponseEntity.ok(saved);
+    }
+
     private NoReplyOutreach toRow(ManufacturerEmail outgoing, LocalDateTime now) {
         Product product = outgoing.getProduct();
         long daysWaiting = outgoing.getSentAt() == null ? 0 : Duration.between(outgoing.getSentAt(), now).toDays();
@@ -85,4 +134,9 @@ public class AdminController {
 
     public record NoReplyOutreach(Long productId, String productName, String company,
                                   String manufacturerEmail, LocalDateTime sentAt, long daysWaiting) {}
+
+    public record PendingOutreach(Long productId, String productName, String company,
+                                  String barcode, String manufacturerEmail) {}
+
+    public record SetContactRequest(String companyName, String email) {}
 }
