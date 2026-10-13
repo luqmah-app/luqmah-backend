@@ -8,6 +8,7 @@ import com.halalsnap.halalsnap_backend.model.Product;
 import com.halalsnap.halalsnap_backend.model.ProductStatus;
 import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -22,6 +23,10 @@ public class ProductService {
     private final ManufacturerEmailRepository emailRepository;
     private final IngredientRuleService ingredientRuleService;
     private final HunterService hunterService;
+
+    // paused by default until email scoring is built
+    @Value("${OUTREACH_AUTO_SEND:false}")
+    private boolean outreachAutoSend;
 
     public ProductService(ProductRepository productRepository,
                           ManufacturerEmailRepository emailRepository,
@@ -82,7 +87,8 @@ public class ProductService {
 
             boolean emailAlreadySent = emailRepository.existsByProductAndEmailType(saved, EmailType.OUTGOING);
 
-            if (saved.getStatus() == ProductStatus.DOUBTFUL
+            if (outreachAutoSend
+                    && saved.getStatus() == ProductStatus.DOUBTFUL
                     && saved.getManufacturerEmail() != null
                     && !emailAlreadySent) {
 
