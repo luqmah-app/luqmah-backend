@@ -52,16 +52,19 @@ public class InboundEmailService {
     private final ProductRepository productRepository;
     private final ManufacturerEmailRepository manufacturerEmailRepository;
     private final VerdictHistoryRepository verdictHistoryRepository;
+    private final VerdictService verdictService;
     private final ObjectMapper objectMapper = new ObjectMapper()
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     private final RestClient restClient = RestClient.create();
 
     public InboundEmailService(ProductRepository productRepository,
                                ManufacturerEmailRepository manufacturerEmailRepository,
-                               VerdictHistoryRepository verdictHistoryRepository) {
+                               VerdictHistoryRepository verdictHistoryRepository,
+                               VerdictService verdictService) {
         this.productRepository = productRepository;
         this.manufacturerEmailRepository = manufacturerEmailRepository;
         this.verdictHistoryRepository = verdictHistoryRepository;
+        this.verdictService = verdictService;
     }
 
     public void verifySignature(String rawBody, String svixId, String svixTimestamp, String svixSignature) {
@@ -176,6 +179,9 @@ public class InboundEmailService {
                     history.setNewStatus(newStatus);
                     history.setChangedBy(null); // automated change from manufacturer reply
                     verdictHistoryRepository.save(history);
+
+                    // tell everyone waiting on this product
+                    verdictService.notifyWaitlist(product, newStatus);
                 }
             }
         } catch (Exception e) {
