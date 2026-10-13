@@ -22,7 +22,7 @@ class InboundEmailServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new InboundEmailService(null, null, null);
+        service = new InboundEmailService(null, null, null, null);
         ReflectionTestUtils.setField(service, "webhookSecret", WEBHOOK_SECRET);
     }
 
