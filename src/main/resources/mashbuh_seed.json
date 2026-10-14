@@ -42,6 +42,22 @@
     ]
   },
   {
+    "ingredient": "Artificial Flavors",
+    "status": "DOUBTFUL",
+    "category": "source-uncertain",
+    "condition": "pending scholar ruling",
+    "reason": "Synthetic flavoring; carrier or solvent not stated",
+    "aliases": [
+      "artificial flavor",
+      "artificial flavors",
+      "artificial flavour",
+      "artificial flavours",
+      "artificial flavoring",
+      "artificial flavorings",
+      "artificial flavouring"
+    ]
+  },
+  {
     "ingredient": "Bone Char",
     "status": "DOUBTFUL",
     "category": "slaughter-dependent",
@@ -116,20 +132,6 @@
     "aliases": [
       "glycerin",
       "glycerol",
-      "e422",
-      "e 422",
-      "422"
-    ]
-  },
-  {
-    "ingredient": "Glycerol",
-    "status": "DOUBTFUL",
-    "category": "source-uncertain",
-    "condition": "halal if plant or synthetic",
-    "reason": "May be vegetable, animal, or synthetic (E422)",
-    "aliases": [
-      "glycerine",
-      "glycerin",
       "e422",
       "e 422",
       "422"
@@ -219,8 +221,7 @@
       "e471",
       "e 471",
       "471",
-      "mono-diglycerides",
-      "glyceryl monostearate"
+      "mono-diglycerides"
     ]
   },
   {

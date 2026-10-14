@@ -10,7 +10,9 @@ import org.springframework.stereotype.Service;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -26,6 +28,17 @@ public class IngredientRuleService {
     // Keyed by the normalized rule key -> set of normalized text words to ignore for that key.
     private static final Map<String, Set<String>> PREFIX_EXCEPTIONS = Map.of(
             "malt", Set.of("maltodextrin", "maltitol", "maltose")
+    );
+
+    // Generic class rules: dropped when a specific ingredient matches in the same piece
+    // ("lecithin as emulsifier" is Lecithin, not also Emulsifiers).
+    // Value = a word that keeps the generic rule anyway if the piece contains it ("" = none),
+    // so "natural and artificial flavors" still flags Natural Flavors.
+    private static final Map<String, String> GENERIC_RULES = Map.of(
+            "Emulsifiers", "",
+            "Enzymes", "",
+            "Lipids", "",
+            "Natural Flavors", "natural"
     );
 
     private final IngredientRuleRepository ingredientRuleRepository;
@@ -107,17 +120,45 @@ public class IngredientRuleService {
                 continue;
             }
 
-            // 2. per-word matching against every key
+            // 2. per-word matching against every key, collected for this piece only
             String[] words = key.split(" ");
+            List<IngredientRule> pieceMatches = new ArrayList<>();
             for (KeyEntry entry : keyEntries) {
-                if (matched.contains(entry.rule())) continue;
-
+                if (pieceMatches.contains(entry.rule())) continue;
                 if (wordMatches(words, entry.key())) {
-                    matched.add(entry.rule());
+                    pieceMatches.add(entry.rule());
                 }
+            }
+
+            for (IngredientRule rule : dropRedundantGenerics(pieceMatches, words)) {
+                if (!matched.contains(rule)) matched.add(rule);
             }
         }
         return matched;
+    }
+
+    /**
+     * If a piece matched a specific ingredient, generic class rules in the same piece are redundant
+     * and get dropped, unless the piece contains that rule's keep-word.
+     * Every rule is HARAM or DOUBTFUL, so this never lowers a verdict.
+     */
+    private List<IngredientRule> dropRedundantGenerics(List<IngredientRule> pieceMatches, String[] words) {
+        boolean hasSpecific = pieceMatches.stream()
+                .anyMatch(rule -> !GENERIC_RULES.containsKey(rule.getIngredient()));
+        if (!hasSpecific) {
+            return pieceMatches;
+        }
+
+        Set<String> pieceWords = new HashSet<>(Arrays.asList(words));
+        List<IngredientRule> kept = new ArrayList<>();
+        for (IngredientRule rule : pieceMatches) {
+            String keepWord = GENERIC_RULES.get(rule.getIngredient());
+            boolean generic = keepWord != null;
+            if (!generic || (!keepWord.isEmpty() && pieceWords.contains(keepWord))) {
+                kept.add(rule);
+            }
+        }
+        return kept;
     }
 
     /**
