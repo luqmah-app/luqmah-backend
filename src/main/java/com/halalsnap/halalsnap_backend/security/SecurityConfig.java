@@ -39,7 +39,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/auth/sync").permitAll()
                         .requestMatchers("/api/products/scan/**").permitAll()
                         .requestMatchers("/api/products/search").permitAll()
-                        .requestMatchers("/api/products/{id}").permitAll()
+                        // numeric ids only, so words like "history" don't match this public rule
+                        .requestMatchers(HttpMethod.GET, "/api/products/{id:\\d+}").permitAll()
                         .requestMatchers("/api/health").permitAll()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/verdict/history/**").permitAll()
