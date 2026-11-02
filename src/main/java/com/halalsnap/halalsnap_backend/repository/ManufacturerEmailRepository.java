@@ -5,6 +5,10 @@ import com.halalsnap.halalsnap_backend.model.ManufacturerEmail;
 import com.halalsnap.halalsnap_backend.model.Product;
 import com.halalsnap.halalsnap_backend.model.ReviewStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -23,6 +27,15 @@ public interface ManufacturerEmailRepository extends JpaRepository<ManufacturerE
 
     // one product's emails of one type, for resends
     List<ManufacturerEmail> findByProductAndEmailType(Product product, EmailType emailType);
+
+    // moves sentAt forward only if it still has the value we read, so two scans can't both re-ask;
+    // returns 1 for the scan that wins, 0 for the rest
+    @Modifying
+    @Transactional
+    @Query("update ManufacturerEmail e set e.sentAt = :newSentAt where e.id = :id and e.sentAt = :expectedSentAt")
+    int claimSend(@Param("id") Long id,
+                  @Param("expectedSentAt") LocalDateTime expectedSentAt,
+                  @Param("newSentAt") LocalDateTime newSentAt);
 
     // replies waiting for human review, oldest first
     List<ManufacturerEmail> findByEmailTypeAndReviewStatusOrderByReceivedAtAsc(EmailType emailType, ReviewStatus reviewStatus);

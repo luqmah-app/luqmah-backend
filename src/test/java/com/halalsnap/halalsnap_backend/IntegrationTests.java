@@ -27,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -421,6 +422,22 @@ class IntegrationTests {
 
         verify(emailService, never()).sendEmail(anyString(), anyString(), anyString());
         assertFalse(manufacturerEmailRepository.existsByProductAndEmailType(p, EmailType.ADMIN_ALERT));
+    }
+
+    @Test
+    void claimSend_onlyFirstClaimWins() {
+        Product p = saveProduct("955", ProductStatus.DOUBTFUL, "Claim Co", "info@claim.com");
+        LocalDateTime previousSentAt = LocalDateTime.now().minusMonths(4).truncatedTo(ChronoUnit.MICROS);
+        saveOutgoing(p, previousSentAt);
+        Long id = manufacturerEmailRepository.findByProductAndEmailType(p, EmailType.OUTGOING).get(0).getId();
+        LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
+
+        assertEquals(1, manufacturerEmailRepository.claimSend(id, previousSentAt, now));
+        assertEquals(0, manufacturerEmailRepository.claimSend(id, previousSentAt, now), "second scan must lose");
+
+        // give-back after a failed send restores the old time
+        assertEquals(1, manufacturerEmailRepository.claimSend(id, now, previousSentAt));
+        assertEquals(previousSentAt, manufacturerEmailRepository.findById(id).orElseThrow().getSentAt());
     }
 
     @Test

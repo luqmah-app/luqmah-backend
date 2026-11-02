@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
 import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
@@ -153,10 +154,20 @@ public class ProductService {
             return;
         }
 
-        // shortcut: two scans at the same moment can both re-ask; fine at current traffic, add a lock if it shows up
+        // claim the re-ask first so two scans at the same moment don't both send
+        LocalDateTime previousSentAt = lastEmail.get().getSentAt();
+        // microseconds, the DB's precision, so the give-back below matches what was stored
+        LocalDateTime claimedAt = LocalDateTime.now().truncatedTo(ChronoUnit.MICROS);
+        if (emailRepository.claimSend(lastEmail.get().getId(), previousSentAt, claimedAt) == 0) {
+            return;
+        }
+
         if (sendOutreach(product, verdict.flaggedIngredients(), lastEmail.get())) {
             product.setReVerifying(true);
             productRepository.save(product);
+        } else {
+            // send failed: give the claim back so the next scan retries
+            emailRepository.claimSend(lastEmail.get().getId(), claimedAt, previousSentAt);
         }
     }
 

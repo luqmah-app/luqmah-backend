@@ -50,6 +50,7 @@ class ProductServiceTest {
         when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
         when(emailService.sendEmail(anyString(), anyString(), any(), any())).thenReturn(true);
         when(ingredientRuleService.evaluate(INGREDIENTS)).thenReturn(DOUBTFUL);
+        when(emailRepository.claimSend(any(), any(), any())).thenReturn(1);
     }
 
     private Product product(String manufacturerEmail) {
@@ -138,16 +139,32 @@ class ProductServiceTest {
     }
 
     @Test
-    void reAsk_sendFails_productNotMarkedReVerifying() {
+    void reAsk_sendFails_productNotMarkedReVerifying_andClaimGivenBack() {
         Product p = product("consumer@candyco.com");
+        LocalDateTime previousSentAt = LocalDateTime.now().minusMonths(4);
+        ManufacturerEmail old = outgoingSent(previousSentAt);
+        old.setId(7L);
         when(emailService.sendEmail(anyString(), anyString(), any(), any())).thenReturn(false);
-        when(emailRepository.findByProductAndEmailType(p, EmailType.OUTGOING))
-                .thenReturn(List.of(outgoingSent(LocalDateTime.now().minusMonths(4))));
+        when(emailRepository.findByProductAndEmailType(p, EmailType.OUTGOING)).thenReturn(List.of(old));
 
         service.reAskIfDue(p);
 
         assertFalse(p.isReVerifying());
         verify(productRepository, never()).save(any());
+        verify(emailRepository).claimSend(eq(7L), any(), eq(previousSentAt));
+    }
+
+    @Test
+    void reAsk_anotherScanClaimedFirst_doesNotSend() {
+        Product p = product("consumer@candyco.com");
+        when(emailRepository.claimSend(any(), any(), any())).thenReturn(0);
+        when(emailRepository.findByProductAndEmailType(p, EmailType.OUTGOING))
+                .thenReturn(List.of(outgoingSent(LocalDateTime.now().minusMonths(4))));
+
+        service.reAskIfDue(p);
+
+        verifyNoInteractions(emailService);
+        assertFalse(p.isReVerifying());
     }
 
     // ---- first send on a new product ----
