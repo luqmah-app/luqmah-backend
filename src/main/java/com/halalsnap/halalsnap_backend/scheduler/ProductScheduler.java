@@ -79,7 +79,7 @@ public class ProductScheduler {
 
     /**
      * Alerts admins about products where we emailed the manufacturer 7+ days ago
-     * and still have no reply. Dedupes by skipping products that already have an
+     * and have no reply since that email. Dedupes by skipping products that already have an
      * admin-alert recorded (EmailType.ADMIN_ALERT).
      */
     @Scheduled(cron = "0 0 9 * * *")
@@ -92,8 +92,9 @@ public class ProductScheduler {
         for (ManufacturerEmail outgoing : oldOutgoing) {
             Product product = outgoing.getProduct();
 
+            // only a reply to this email counts; an older reply doesn't answer a re-ask
             boolean hasReply = manufacturerEmailRepository
-                    .existsByProductAndEmailType(product, EmailType.INCOMING);
+                    .existsByProductAndEmailTypeAndReceivedAtAfter(product, EmailType.INCOMING, outgoing.getSentAt());
             boolean alreadyAlerted = manufacturerEmailRepository
                     .existsByProductAndEmailType(product, EmailType.ADMIN_ALERT);
 

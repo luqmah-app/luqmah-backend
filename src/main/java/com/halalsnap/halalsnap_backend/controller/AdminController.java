@@ -67,7 +67,7 @@ public class AdminController {
     }
 
     /**
-     * Doubtful products we emailed that have no manufacturer reply yet, oldest first.
+     * Doubtful products we emailed that have no manufacturer reply since that email, oldest first.
      * Use it to spot bad emails and fix them.
      */
     @GetMapping("/outreach/no-reply")
@@ -79,9 +79,12 @@ public class AdminController {
                 .stream()
                 .filter(outgoing -> {
                     Product product = outgoing.getProduct();
+                    // only a reply to this email counts; an older reply doesn't answer a re-ask
                     return product != null
                             && product.getStatus() == ProductStatus.DOUBTFUL
-                            && !manufacturerEmailRepository.existsByProductAndEmailType(product, EmailType.INCOMING);
+                            && outgoing.getSentAt() != null
+                            && !manufacturerEmailRepository.existsByProductAndEmailTypeAndReceivedAtAfter(
+                                    product, EmailType.INCOMING, outgoing.getSentAt());
                 })
                 .map(outgoing -> toRow(outgoing, now))
                 .toList();

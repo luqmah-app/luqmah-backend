@@ -2,6 +2,12 @@
 
 Update this file when an item is done, decided, or blocked.
 
+## Ready to build
+- Double re-ask: two scans at the same instant can both send the re-ask (rare; `shortcut:` comment
+  in `ProductService.reAskIfDue`)
+- Test the reply webhook end to end: a fake reply through the AI step stores the suggestion and
+  does not change the product
+
 ## Waiting on Adham
 - Set OUTREACH_AUTO_SEND=true on Render when ready for real outreach emails (manual-contact first
   sends and 3-month re-asks stay off until then)

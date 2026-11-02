@@ -13,6 +13,8 @@ import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
 import com.halalsnap.halalsnap_backend.repository.VerdictHistoryRepository;
 import com.halalsnap.halalsnap_backend.repository.WaitlistRepository;
+import com.halalsnap.halalsnap_backend.scheduler.ProductScheduler;
+import com.halalsnap.halalsnap_backend.service.EmailService;
 import com.halalsnap.halalsnap_backend.service.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,8 +31,12 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -59,8 +65,14 @@ class IntegrationTests {
     @Autowired
     private VerdictHistoryRepository verdictHistoryRepository;
 
+    @Autowired
+    private ProductScheduler productScheduler;
+
     @MockitoBean
     private JwtService jwtService;
+
+    @MockitoBean
+    private EmailService emailService;
 
     private MockMvc mockMvc;
 
@@ -373,6 +385,61 @@ class IntegrationTests {
         assertEquals(ProductStatus.DOUBTFUL, productRepository.findById(p.getId()).orElseThrow().getStatus());
         assertEquals(ReviewStatus.REJECTED,
                 manufacturerEmailRepository.findById(reply.getId()).orElseThrow().getReviewStatus());
+    }
+
+    // ---- No-reply alert ----
+
+    private void saveOutgoing(Product product, LocalDateTime sentAt) {
+        ManufacturerEmail outgoing = new ManufacturerEmail();
+        outgoing.setProduct(product);
+        outgoing.setEmailType(EmailType.OUTGOING);
+        outgoing.setSentAt(sentAt);
+        manufacturerEmailRepository.save(outgoing);
+    }
+
+    @Test
+    void noReplyAlert_oldReplyBeforeReAsk_stillAlerts() {
+        Product p = saveProduct("951", ProductStatus.DOUBTFUL, "Re-ask Co", "info@reask.com");
+        ManufacturerEmail oldReply = saveReply(p, ProductStatus.HALAL, ReviewStatus.APPROVED);
+        oldReply.setReceivedAt(LocalDateTime.now().minusMonths(4));
+        manufacturerEmailRepository.save(oldReply);
+        saveOutgoing(p, LocalDateTime.now().minusDays(8)); // the re-ask, ignored for 8 days
+
+        productScheduler.alertAdminsForNoReply();
+
+        verify(emailService).sendEmail(anyString(), contains("Test Product 951"), anyString());
+        assertTrue(manufacturerEmailRepository.existsByProductAndEmailType(p, EmailType.ADMIN_ALERT));
+    }
+
+    @Test
+    void noReplyAlert_replyAfterEmail_doesNotAlert() {
+        Product p = saveProduct("952", ProductStatus.DOUBTFUL, "Replied Co", "info@replied.com");
+        saveOutgoing(p, LocalDateTime.now().minusDays(8));
+        saveReply(p, ProductStatus.HALAL, ReviewStatus.PENDING); // received now, after the email
+
+        productScheduler.alertAdminsForNoReply();
+
+        verify(emailService, never()).sendEmail(anyString(), anyString(), anyString());
+        assertFalse(manufacturerEmailRepository.existsByProductAndEmailType(p, EmailType.ADMIN_ALERT));
+    }
+
+    @Test
+    void noReplyList_showsIgnoredReAskButNotAnsweredEmail() throws Exception {
+        setRole(UserRole.ADMIN);
+        Product reAsked = saveProduct("953", ProductStatus.DOUBTFUL, "Re-ask Co", "info@reask.com");
+        ManufacturerEmail oldReply = saveReply(reAsked, ProductStatus.HALAL, ReviewStatus.APPROVED);
+        oldReply.setReceivedAt(LocalDateTime.now().minusMonths(4));
+        manufacturerEmailRepository.save(oldReply);
+        saveOutgoing(reAsked, LocalDateTime.now().minusDays(8));
+
+        Product answered = saveProduct("954", ProductStatus.DOUBTFUL, "Replied Co", "info@replied.com");
+        saveOutgoing(answered, LocalDateTime.now().minusDays(8));
+        saveReply(answered, ProductStatus.HALAL, ReviewStatus.PENDING);
+
+        mockMvc.perform(get("/api/admin/outreach/no-reply").header("Authorization", TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].productId").value(reAsked.getId()));
     }
 
     @Test

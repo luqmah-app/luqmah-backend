@@ -12,6 +12,9 @@ import java.util.List;
 public interface ManufacturerEmailRepository extends JpaRepository<ManufacturerEmail, Long> {
     boolean existsByProductAndEmailType(Product product, EmailType emailType);
 
+    // a reply received after a given time, so an old reply doesn't count for a newer email
+    boolean existsByProductAndEmailTypeAndReceivedAtAfter(Product product, EmailType emailType, LocalDateTime after);
+
     // outgoing emails sent before a cutoff, for the no-reply alert
     List<ManufacturerEmail> findByEmailTypeAndSentAtBefore(EmailType emailType, LocalDateTime cutoff);
 
