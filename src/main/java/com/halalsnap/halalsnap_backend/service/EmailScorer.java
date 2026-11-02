@@ -17,10 +17,10 @@ public final class EmailScorer {
 
     private EmailScorer() {}
 
-    // consumer-relations words (several languages)
+    // consumer-relations words (several languages); "affairs" as in consumer.affairs@
     private static final List<String> STRONG = List.of(
             "consumer", "customer", "verbraucher", "consommateur", "consumidor",
-            "consumatori", "cliente", "clienti", "kunden", "careline");
+            "consumatori", "cliente", "clienti", "kunden", "careline", "affairs");
 
     // general contact words
     private static final List<String> MEDIUM = List.of(
@@ -32,7 +32,8 @@ public final class EmailScorer {
             "privacy", "gdpr", "datenschutz", "press", "media", "career", "recruit", "talent",
             "invoice", "billing", "account", "finance", "sales", "marketing", "promo", "contest",
             "concours", "gewinnspiel", "newsletter", "noreply", "no-reply", "donotreply",
-            "webmaster", "security", "abuse", "investor", "legal", "jobs", "unsubscribe");
+            "webmaster", "security", "abuse", "investor", "legal", "jobs", "unsubscribe",
+            "foodservice", "publicrelations");
 
     private static final Set<String> BAD_TOKENS = Set.of("dpo", "pr", "hr", "ir", "job");
 
@@ -82,7 +83,21 @@ public final class EmailScorer {
             "US", Set.of("CA"),
             "CA", Set.of("US"));
 
-    public static int score(HunterService.HunterEmail email, String productMarket) {
+    // words in a company name that say nothing about which company it is
+    private static final Set<String> GENERIC_COMPANY_WORDS = Set.of(
+            "the", "and", "inc", "co", "corp", "corporation", "company", "companies", "llc", "ltd",
+            "group", "holdings", "brand", "brands", "food", "foods", "international", "intl", "usa");
+
+    // second-level labels in domains like brand.co.uk, so the company label is the one before
+    private static final Set<String> SECOND_LEVEL = Set.of("co", "com", "org", "net", "ac", "gov");
+
+    static final int DOMAIN_MATCH = 15;
+    static final int DOMAIN_MISMATCH = -30;
+    static final int ORG_DOMAIN = -30;
+    static final int MARKET_MATCH = 25;
+    static final int MARKET_MISMATCH = -25;
+
+    public static int score(HunterService.HunterEmail email, String productMarket, String companyName) {
         if (email == null || email.value() == null || !email.value().contains("@")) {
             return DISQUALIFIED;
         }
@@ -93,8 +108,10 @@ public final class EmailScorer {
         Set<String> tokens = new HashSet<>(Arrays.asList(local.split("[._+\\-0-9]+")));
         String department = email.department() == null ? "" : email.department().toLowerCase();
 
+        // also check with separators removed, so food.service@ is caught like foodservice@
+        String compactLocal = local.replaceAll("[._+\\-]", "");
         for (String bad : BAD_SUBSTRINGS) {
-            if (local.contains(bad)) return DISQUALIFIED;
+            if (local.contains(bad) || compactLocal.contains(bad)) return DISQUALIFIED;
         }
         for (String token : tokens) {
             if (BAD_TOKENS.contains(token)) return DISQUALIFIED;
@@ -109,15 +126,38 @@ public final class EmailScorer {
 
         if ("support".equals(department)) score += 15;
 
-        // market match against the product's barcode market
+        String[] labels = domain.split("\\.");
+        int companyLabelIndex = companyLabelIndex(labels);
+
+        // market match against the target market
         if (productMarket != null) {
-            Set<String> markets = marketsOf(local, tokens, domain);
+            Set<String> markets = marketsOf(local, tokens, labels, companyLabelIndex);
+            // a country joined to a role word (infouk@) only counts against; contactus@ is not "US"
+            Set<String> joined = joinedMarkets(tokens);
+            joined.remove(productMarket);
+            markets.addAll(joined);
+
             if (markets.contains(productMarket)) {
-                score += 25;
+                score += MARKET_MATCH;
             } else if (!markets.isEmpty()
                     && Collections.disjoint(markets, NEIGHBORS.getOrDefault(productMarket, Set.of()))) {
-                score -= 25;
+                score += MARKET_MISMATCH;
             }
+        }
+
+        // the domain should belong to the company we searched for (Hunter picks the domain itself)
+        Set<String> companyWords = companyWords(companyName);
+        if (!companyWords.isEmpty()) {
+            String companyLabel = labels[companyLabelIndex];
+            boolean match = companyWords.stream().anyMatch(word -> companyLabel.contains(word)
+                    || (word.endsWith("s") && companyLabel.contains(word.substring(0, word.length() - 1))));
+            score += match ? DOMAIN_MATCH : DOMAIN_MISMATCH;
+        }
+
+        // nonprofits (.org, .org.uk) rarely answer for a food manufacturer
+        if (labels[labels.length - 1].equals("org")
+                || (labels.length >= 3 && labels[labels.length - 2].equals("org"))) {
+            score += ORG_DOMAIN;
         }
 
         String status = email.verification() == null ? null : email.verification().status();
@@ -130,7 +170,30 @@ public final class EmailScorer {
         return score;
     }
 
-    private static Set<String> marketsOf(String local, Set<String> tokens, String domain) {
+    /** Index of the label that names the company: "brand" in uk.brand.com and brand.co.uk. */
+    private static int companyLabelIndex(String[] labels) {
+        int last = labels.length - 1;
+        if (labels.length >= 3 && labels[last].length() == 2 && SECOND_LEVEL.contains(labels[last - 1])) {
+            return last - 2;
+        }
+        return Math.max(last - 1, 0);
+    }
+
+    private static Set<String> companyWords(String companyName) {
+        Set<String> words = new HashSet<>();
+        if (companyName == null) {
+            return words;
+        }
+        // drop apostrophes first so "Hershey's" becomes "hersheys", not "hershey" + "s"
+        for (String word : companyName.toLowerCase().replace("'", "").replace("’", "").split("[^a-z0-9]+")) {
+            if (word.length() >= 3 && !GENERIC_COMPANY_WORDS.contains(word)) {
+                words.add(word);
+            }
+        }
+        return words;
+    }
+
+    private static Set<String> marketsOf(String local, Set<String> tokens, String[] labels, int companyLabelIndex) {
         Set<String> found = new HashSet<>();
         for (Map.Entry<String, List<String>> entry : MARKET_TOKENS.entrySet()) {
             for (String marker : entry.getValue()) {
@@ -141,9 +204,36 @@ public final class EmailScorer {
                 }
             }
         }
-        String tld = domain.substring(domain.lastIndexOf('.') + 1);
-        String tldMarket = TLD_MARKETS.get(tld);
+
+        // subdomains before the company label, e.g. "uk" in info@uk.brand.com
+        for (int i = 0; i < companyLabelIndex; i++) {
+            for (Map.Entry<String, List<String>> entry : MARKET_TOKENS.entrySet()) {
+                if (entry.getValue().contains(labels[i])) {
+                    found.add(entry.getKey());
+                }
+            }
+        }
+
+        String tldMarket = TLD_MARKETS.get(labels[labels.length - 1]);
         if (tldMarket != null) found.add(tldMarket);
+        return found;
+    }
+
+    /** Markets written straight onto a role word with no separator, e.g. infouk or frcontact. */
+    private static Set<String> joinedMarkets(Set<String> tokens) {
+        Set<String> found = new HashSet<>();
+        for (String token : tokens) {
+            for (Map.Entry<String, List<String>> entry : MARKET_TOKENS.entrySet()) {
+                for (String marker : entry.getValue()) {
+                    if (marker.length() > 3 || token.length() <= marker.length()) continue;
+                    String rest = token.endsWith(marker) ? token.substring(0, token.length() - marker.length())
+                            : token.startsWith(marker) ? token.substring(marker.length()) : null;
+                    if (rest != null && (STRONG.contains(rest) || MEDIUM.contains(rest))) {
+                        found.add(entry.getKey());
+                    }
+                }
+            }
+        }
         return found;
     }
 }

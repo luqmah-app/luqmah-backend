@@ -29,9 +29,14 @@ Why things are the way they are. Newest decisions at the top of each section.
 - **`OUTREACH_AUTO_SEND` is the kill switch (Adham).** When false (the default), nothing sends on
   its own: no manual-contact first sends, no re-asks. Every send is then done by hand from the
   pending list.
-- **Known scoring gaps (fixes waiting on the team):** wrong-company domains can still pass
-  (Conagra resolved to congobrands.com, scored 54), .org nonprofits can pass, generic info@ can
-  beat consumer.affairs@, some foreign offices aren't detected.
+- **Scoring fixes (Adham).** Domain vs company name: +15 if the email domain contains a company
+  word (3+ letters, generic words like inc/brands/foods ignored), -30 if not. Chosen knowing that a
+  correct parent-company email from a brand search (Oreo -> mondelezinternational.com) also drops
+  below 50 and goes to the missing-contact queue; a wrong email is worse than none. `.org` domains
+  -30. "affairs" counts as a strong role word. Countries in subdomains (`uk.brand.com`) or joined to
+  a role word (`infouk@`) get the foreign-market penalty; `contactus@` is not read as US.
+  `foodservice` and `publicrelations` are disqualified. Values can be tuned; see `EmailScorerTest`.
+  Hunter results already cached in `company_contacts` keep their old scores.
 - **Outreach is one email per product (Adham).** Sources can differ between products from the same
   company, so answers are never reused across products, even if a company says "all our products".
   Re-ask to catch source changes: when a product is scanned 3+ months after the last email to its

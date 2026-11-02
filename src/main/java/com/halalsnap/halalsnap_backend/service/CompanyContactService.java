@@ -124,7 +124,7 @@ public class CompanyContactService {
         HunterService.HunterEmail top = null;
         int topScore = EmailScorer.DISQUALIFIED;
         for (HunterService.HunterEmail candidate : result.get()) {
-            int score = EmailScorer.score(candidate, TARGET_MARKET);
+            int score = EmailScorer.score(candidate, TARGET_MARKET, name);
             if (score > topScore) {
                 topScore = score;
                 top = candidate;

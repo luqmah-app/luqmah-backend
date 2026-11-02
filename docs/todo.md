@@ -6,10 +6,6 @@ Update this file when an item is done, decided, or blocked.
 - Set OUTREACH_AUTO_SEND=true on Render when ready for real outreach emails (manual-contact first
   sends and 3-month re-asks stay off until then)
 
-## Waiting on the team
-- Remaining scoring fixes: domain-name match, .org penalty, "affairs" keyword, foreign-office
-  penalty, disqualify foodservice/PR
-
 ## Blocked on Idris (mobile)
 - Push notifications: waiting on his Firebase answer and app-side token registration, then set
   FIREBASE_SERVICE_ACCOUNT_JSON on Render
@@ -20,6 +16,8 @@ Update this file when an item is done, decided, or blocked.
 - Madhhab/school rulings
 
 ## At the very end
+- Re-evaluate email scoring with real data: run Hunter for ~20 big US food companies, check picks
+  by hand, tune the constants in `EmailScorer` (watch pending-list rejections of `info@` until then)
 - Full end-to-end cleanup pass
 - Expand integration tests for new endpoints (including re-adding "history without token
   returns 403")
