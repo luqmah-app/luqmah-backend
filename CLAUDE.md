@@ -1,0 +1,58 @@
+# Luqmah backend (HalalSnap-Backend)
+
+Halal food barcode scanner. Scan barcode -> fetch product from OpenFoodFacts -> verdict from the
+ingredient rules table (HALAL / DOUBTFUL / HARAM) -> optional manufacturer outreach -> AI parses
+manufacturer replies.
+
+## Stack
+- Spring Boot 4.0.6, Java 17, Maven wrapper, Docker. Deployed on Render (push to main auto-deploys).
+- Supabase: Postgres + Auth (JWTs verified via JWKS, issuer + audience checked).
+- Python FastAPI AI service (separate repo `halalsnap-ai`). Only `/parse-reply` is used.
+- Resend for email (outbound from noreply@reply.luqmah.app, inbound webhook on reply.luqmah.app).
+- Firebase Admin SDK for push (disabled until FIREBASE_SERVICE_ACCOUNT_JSON is set).
+- Hunter API for manufacturer email lookup.
+- Team: Adham (backend + AI), Idris (Kotlin mobile app), Huzayfah (docs, backend help).
+
+## Core rules (do not change without Adham)
+- Verdicts come ONLY from the scholar-curated `ingredient_rules` table. Anything not in the table is
+  HALAL by default. No AI on the scan path.
+- The app is US-only. Contact scoring always targets the US market.
+- Manufacturer contacts: manual (curated) emails always win. Hunter emails are saved only if they
+  score 50+ (OUTREACH_MIN_SCORE). Below 50 or none = goes to a scholar queue as "no contact".
+- Outreach auto-send is OFF (OUTREACH_AUTO_SEND=false). Outreach redesign is frozen pending the team.
+- Guests must send `X-Device-Id`; 10 scans/day per device, 30 requests/min per IP.
+
+## How Adham works
+- Give complete final file contents, not snippets, unless he asks for search/replace.
+- "Step by step" = one step, then wait for his result.
+- Short, direct answers. No em dashes. No fluff.
+- Don't add unrequested changes. If something seems needed, ask first.
+- Never guess facts, versions, or API behavior. Verify, or say it's unverified.
+- Temporary test endpoints are never committed. Remove them before pushing.
+- Keep the todo list in `docs/todo.md` updated when items are done or decided.
+
+## Commands
+- Run locally: IntelliJ run config (env vars set there).
+- Tests: `.\mvnw.cmd test` (Windows) / `./mvnw test` (Mac). Uses H2 with the "test" profile.
+- If tests fail with `EndPosTable` compiler error: IntelliJ -> Build -> Rebuild Project (stale cache).
+- Deploy: push to main. Render's Docker build compiles tests even with -DskipTests, so a broken
+  test file breaks the deploy.
+
+## Gotchas
+- `ddl-auto=update` will NOT: add a NOT NULL column to a table with rows, or update enum CHECK
+  constraints when enum values are added. Write the SQL manually in Supabase.
+- Every new table needs RLS enabled in Supabase.
+- `DataSeeder` only seeds `ingredient_rules` when the table is empty. Rule changes need SQL on
+  the live DB AND the same change in `src/main/resources/mashbuh_seed.json`.
+- Deleting products: delete child rows first (product_flagged_ingredients, scan_history,
+  waitlist, verdict_history, manufacturer_emails).
+- Render is behind Cloudflare: real client IP comes from X-Forwarded-For.
+
+## Env var names (values live in Render / IntelliJ, never in the repo)
+RESEND_API_KEY, RESEND_FROM_EMAIL, RESEND_WEBHOOK_SECRET, INBOUND_EMAIL_DOMAIN, AI_SERVICE_URL,
+HUNTER_API_KEY, FIREBASE_SERVICE_ACCOUNT_JSON, OUTREACH_AUTO_SEND, OUTREACH_MIN_SCORE,
+ADMIN_ALERT_EMAIL. Database and other settings: see `src/main/resources/application.properties`.
+
+## Docs (read when relevant)
+- `docs/decisions.md`: why things are the way they are.
+- `docs/todo.md`: current task list and what's blocked on whom.
