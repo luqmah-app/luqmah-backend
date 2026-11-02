@@ -18,12 +18,16 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/admin")
 public class AdminController {
+
+    private static final String UNKNOWN_COMPANY = "Unknown";
 
     private final AppUserRepository appUserRepository;
     private final ManufacturerEmailRepository manufacturerEmailRepository;
@@ -101,6 +105,33 @@ public class AdminController {
         return ResponseEntity.ok(result);
     }
 
+    /**
+     * Doubtful products with no manufacturer email, grouped by company,
+     * companies with the most products first. These need a contact found by hand.
+     */
+    @GetMapping("/outreach/missing-contact")
+    public ResponseEntity<List<MissingContactCompany>> missingContact() {
+        Map<String, List<MissingContactProduct>> byCompany = productRepository
+                .findByStatusAndManufacturerEmailIsNull(ProductStatus.DOUBTFUL)
+                .stream()
+                .collect(Collectors.groupingBy(
+                        product -> product.getCompany() == null || product.getCompany().isBlank()
+                                ? UNKNOWN_COMPANY
+                                : product.getCompany().trim(),
+                        Collectors.mapping(product -> new MissingContactProduct(
+                                product.getId(),
+                                product.getName(),
+                                product.getBarcode()), Collectors.toList())));
+
+        List<MissingContactCompany> result = byCompany.entrySet().stream()
+                .map(entry -> new MissingContactCompany(entry.getKey(), entry.getValue().size(), entry.getValue()))
+                .sorted(Comparator.comparingInt(MissingContactCompany::productCount).reversed()
+                        .thenComparing(MissingContactCompany::company))
+                .toList();
+
+        return ResponseEntity.ok(result);
+    }
+
     @GetMapping("/company-contacts")
     public ResponseEntity<List<CompanyContact>> listCompanyContacts() {
         return ResponseEntity.ok(companyContactService.listAll());
@@ -137,6 +168,10 @@ public class AdminController {
 
     public record PendingOutreach(Long productId, String productName, String company,
                                   String barcode, String manufacturerEmail) {}
+
+    public record MissingContactCompany(String company, int productCount, List<MissingContactProduct> products) {}
+
+    public record MissingContactProduct(Long productId, String productName, String barcode) {}
 
     public record SetContactRequest(String companyName, String email) {}
 }

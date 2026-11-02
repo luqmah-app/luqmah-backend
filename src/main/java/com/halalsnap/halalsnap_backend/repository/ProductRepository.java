@@ -23,4 +23,7 @@ public interface ProductRepository extends JpaRepository<Product, Long> {
     // products with a manufacturer email, for the pending-outreach list
     List<Product> findByStatusAndManufacturerEmailIsNotNull(ProductStatus status);
 
+    // products with no manufacturer email, for the missing-contact list
+    List<Product> findByStatusAndManufacturerEmailIsNull(ProductStatus status);
+
 }

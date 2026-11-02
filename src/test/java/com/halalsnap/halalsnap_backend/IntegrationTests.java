@@ -180,4 +180,71 @@ class IntegrationTests {
         mockMvc.perform(post("/api/waitlist/join/" + p.getId()).header("Authorization", TOKEN))
                 .andExpect(status().isBadRequest());
     }
+
+    // ---- Admin outreach queues ----
+
+    private void setRole(UserRole role) {
+        AppUser user = appUserRepository.findByEmail(USER_EMAIL).orElseThrow();
+        user.setRole(role);
+        appUserRepository.save(user);
+    }
+
+    private Product saveProduct(String barcode, ProductStatus status, String company, String manufacturerEmail) {
+        Product p = saveProduct(barcode, status);
+        p.setCompany(company);
+        p.setManufacturerEmail(manufacturerEmail);
+        return productRepository.save(p);
+    }
+
+    @Test
+    void missingContact_groupsDoubtfulProductsWithoutEmailByCompany() throws Exception {
+        setRole(UserRole.ADMIN);
+        saveProduct("701", ProductStatus.DOUBTFUL, "Big Co", null);
+        saveProduct("702", ProductStatus.DOUBTFUL, "Big Co", null);
+        saveProduct("703", ProductStatus.DOUBTFUL, "Small Co", null);
+        saveProduct("704", ProductStatus.DOUBTFUL, null, null);
+        saveProduct("705", ProductStatus.DOUBTFUL, "Has Email Co", "info@hasemail.com");
+        saveProduct("706", ProductStatus.HALAL, "Halal Co", null);
+
+        mockMvc.perform(get("/api/admin/outreach/missing-contact").header("Authorization", TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[0].company").value("Big Co"))
+                .andExpect(jsonPath("$[0].productCount").value(2))
+                .andExpect(jsonPath("$[0].products.length()").value(2))
+                .andExpect(jsonPath("$[1].company").value("Small Co"))
+                .andExpect(jsonPath("$[2].company").value("Unknown"))
+                .andExpect(jsonPath("$[2].products[0].barcode").value("704"));
+    }
+
+    @Test
+    void scholar_canReadPendingAndMissingContactLists() throws Exception {
+        setRole(UserRole.SCHOLAR);
+        saveProduct("801", ProductStatus.DOUBTFUL, "Pending Co", "info@pending.com");
+        saveProduct("802", ProductStatus.DOUBTFUL, "Missing Co", null);
+
+        mockMvc.perform(get("/api/admin/outreach/pending").header("Authorization", TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].barcode").value("801"));
+
+        mockMvc.perform(get("/api/admin/outreach/missing-contact").header("Authorization", TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].company").value("Missing Co"));
+    }
+
+    @Test
+    void scholar_cannotUseOtherAdminEndpoints() throws Exception {
+        setRole(UserRole.SCHOLAR);
+
+        mockMvc.perform(get("/api/admin/company-contacts").header("Authorization", TOKEN))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/outreach/no-reply").header("Authorization", TOKEN))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void regularUser_cannotReadMissingContactList() throws Exception {
+        mockMvc.perform(get("/api/admin/outreach/missing-contact").header("Authorization", TOKEN))
+                .andExpect(status().isForbidden());
+    }
 }

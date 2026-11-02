@@ -45,6 +45,9 @@ public class SecurityConfig {
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/verdict/history/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/emails/inbound").permitAll()
+                        // scholars review these queues too; must come before the /api/admin/** rule
+                        .requestMatchers(HttpMethod.GET, "/api/admin/outreach/pending", "/api/admin/outreach/missing-contact")
+                                .hasAnyRole("ADMIN", "SCHOLAR")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/verdict/override/**").hasAnyRole("ADMIN", "SCHOLAR")
                         .requestMatchers(HttpMethod.PATCH, "/api/products/*/manufacturer-email").hasAnyRole("ADMIN", "SCHOLAR")
