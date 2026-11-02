@@ -77,15 +77,10 @@ public class ProductService {
             saved.setVerdictReason(verdict.reason());
             saved.setFlaggedIngredients(verdict.flaggedIngredients());
 
-            // doubtful and no contact yet: find the manufacturer's email
-            boolean contactTrusted = false;
+            // doubtful and no contact yet: use a trusted email if we have one
             if (saved.getStatus() == ProductStatus.DOUBTFUL && saved.getManufacturerEmail() == null) {
-                Optional<CompanyContactService.ContactPick> pick =
-                        companyContactService.resolve(saved.getCompany());
-                if (pick.isPresent()) {
-                    saved.setManufacturerEmail(pick.get().email());
-                    contactTrusted = pick.get().autoSend();
-                }
+                companyContactService.resolve(saved.getCompany())
+                        .ifPresent(saved::setManufacturerEmail);
             }
 
             saved = productRepository.save(saved);
@@ -93,7 +88,6 @@ public class ProductService {
             boolean emailAlreadySent = emailRepository.existsByProductAndEmailType(saved, EmailType.OUTGOING);
 
             if (outreachAutoSend
-                    && contactTrusted
                     && saved.getStatus() == ProductStatus.DOUBTFUL
                     && saved.getManufacturerEmail() != null
                     && !emailAlreadySent) {

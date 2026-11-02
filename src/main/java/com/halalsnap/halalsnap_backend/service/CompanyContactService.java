@@ -20,8 +20,9 @@ import java.util.Set;
  * Picks the manufacturer email for a product. The app only covers products sold in the US,
  * so every email is judged for the US market.
  * 1. A manual (human-checked) email for any of the brand names always wins.
- * 2. Otherwise each brand name's Hunter result (cached or fresh) is scored and the best is kept.
- * Hunter picks below OUTREACH_MIN_SCORE are returned but not marked for auto-send.
+ * 2. Otherwise the best-scoring Hunter result across the brand names is used,
+ *    but only if it scores at least OUTREACH_MIN_SCORE. Anything lower is not saved,
+ *    so the product goes to the scholar queue as having no contact.
  */
 @Service
 public class CompanyContactService {
@@ -35,7 +36,7 @@ public class CompanyContactService {
     // stop trying further names once a pick is this good
     private static final int GOOD_ENOUGH = 60;
 
-    @Value("${OUTREACH_MIN_SCORE:40}")
+    @Value("${OUTREACH_MIN_SCORE:50}")
     private int minScore;
 
     private final CompanyContactRepository contactRepository;
@@ -46,10 +47,8 @@ public class CompanyContactService {
         this.hunterService = hunterService;
     }
 
-    /** autoSend is true for manual emails and for Hunter picks at or above the score threshold. */
-    public record ContactPick(String email, boolean autoSend) {}
-
-    public Optional<ContactPick> resolve(String rawCompany) {
+    /** Returns a trusted email (manual, or Hunter at or above the cutoff), or empty. */
+    public Optional<String> resolve(String rawCompany) {
         List<String> names = splitNames(rawCompany);
         if (names.isEmpty()) {
             return Optional.empty();
@@ -61,7 +60,7 @@ public class CompanyContactService {
                     .findByCompanyNameAndMarket(normalize(name), TARGET_MARKET)
                     .filter(c -> c.getSource() == ContactSource.MANUAL);
             if (manual.isPresent()) {
-                return Optional.of(new ContactPick(manual.get().getEmail(), true));
+                return Optional.of(manual.get().getEmail());
             }
         }
 
@@ -82,11 +81,11 @@ public class CompanyContactService {
             return Optional.empty();
         }
 
-        boolean autoSend = scoreOf(best) >= minScore;
-        if (!autoSend) {
-            log.info("Contact {} scored {} (below {}), needs review", best.getEmail(), scoreOf(best), minScore);
+        if (scoreOf(best) < minScore) {
+            log.info("Best Hunter pick {} scored {} (below {}), not saved", best.getEmail(), scoreOf(best), minScore);
+            return Optional.empty();
         }
-        return Optional.of(new ContactPick(best.getEmail(), autoSend));
+        return Optional.of(best.getEmail());
     }
 
     /** Saves or replaces a human-checked email for a company. */
