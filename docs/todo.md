@@ -2,15 +2,6 @@
 
 Update this file when an item is done, decided, or blocked.
 
-## Ready to build
-- (nothing right now)
-
-## Done
-- "Missing contact" admin list: `GET /api/admin/outreach/missing-contact`, DOUBTFUL products with no
-  manufacturer email, grouped by company (most products first, blank company = "Unknown")
-- SCHOLAR can read `GET /api/admin/outreach/pending` and `/missing-contact`; other admin endpoints
-  stay ADMIN-only
-
 ## Waiting on the team (outreach, frozen until decided)
 - Outreach redesign: ask once per company per ingredient, human review of replies before verdicts
   change, curated contacts for the top ~30 US manufacturers
