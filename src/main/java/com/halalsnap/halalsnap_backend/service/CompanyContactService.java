@@ -47,8 +47,8 @@ public class CompanyContactService {
         this.hunterService = hunterService;
     }
 
-    /** Returns a trusted email (manual, or Hunter at or above the cutoff), or empty. */
-    public Optional<String> resolve(String rawCompany) {
+    /** Returns a trusted contact (manual, or Hunter at or above the cutoff), or empty. */
+    public Optional<CompanyContact> resolve(String rawCompany) {
         List<String> names = splitNames(rawCompany);
         if (names.isEmpty()) {
             return Optional.empty();
@@ -60,7 +60,7 @@ public class CompanyContactService {
                     .findByCompanyNameAndMarket(normalize(name), TARGET_MARKET)
                     .filter(c -> c.getSource() == ContactSource.MANUAL);
             if (manual.isPresent()) {
-                return Optional.of(manual.get().getEmail());
+                return manual;
             }
         }
 
@@ -85,7 +85,7 @@ public class CompanyContactService {
             log.info("Best Hunter pick {} scored {} (below {}), not saved", best.getEmail(), scoreOf(best), minScore);
             return Optional.empty();
         }
-        return Optional.of(best.getEmail());
+        return Optional.of(best);
     }
 
     /** Saves or replaces a human-checked email for a company. */

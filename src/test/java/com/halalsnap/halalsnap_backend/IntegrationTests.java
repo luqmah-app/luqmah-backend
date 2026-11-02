@@ -1,11 +1,17 @@
 package com.halalsnap.halalsnap_backend;
 
 import com.halalsnap.halalsnap_backend.model.AppUser;
+import com.halalsnap.halalsnap_backend.model.EmailType;
+import com.halalsnap.halalsnap_backend.model.ManufacturerEmail;
 import com.halalsnap.halalsnap_backend.model.Product;
 import com.halalsnap.halalsnap_backend.model.ProductStatus;
+import com.halalsnap.halalsnap_backend.model.ReviewStatus;
 import com.halalsnap.halalsnap_backend.model.UserRole;
+import com.halalsnap.halalsnap_backend.model.VerdictHistory;
 import com.halalsnap.halalsnap_backend.repository.AppUserRepository;
+import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
+import com.halalsnap.halalsnap_backend.repository.VerdictHistoryRepository;
 import com.halalsnap.halalsnap_backend.repository.WaitlistRepository;
 import com.halalsnap.halalsnap_backend.service.JwtService;
 import org.junit.jupiter.api.BeforeEach;
@@ -19,7 +25,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.context.WebApplicationContext;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
@@ -44,6 +53,12 @@ class IntegrationTests {
     @Autowired
     private WaitlistRepository waitlistRepository;
 
+    @Autowired
+    private ManufacturerEmailRepository manufacturerEmailRepository;
+
+    @Autowired
+    private VerdictHistoryRepository verdictHistoryRepository;
+
     @MockitoBean
     private JwtService jwtService;
 
@@ -59,6 +74,8 @@ class IntegrationTests {
                 .build();
 
         // delete children before parents to respect foreign keys
+        manufacturerEmailRepository.deleteAll();
+        verdictHistoryRepository.deleteAll();
         waitlistRepository.deleteAll();
         productRepository.deleteAll();
         appUserRepository.deleteAll();
@@ -245,6 +262,127 @@ class IntegrationTests {
     @Test
     void regularUser_cannotReadMissingContactList() throws Exception {
         mockMvc.perform(get("/api/admin/outreach/missing-contact").header("Authorization", TOKEN))
+                .andExpect(status().isForbidden());
+    }
+
+    // ---- Manufacturer reply review ----
+
+    private ManufacturerEmail saveReply(Product product, ProductStatus suggested, ReviewStatus reviewStatus) {
+        ManufacturerEmail reply = new ManufacturerEmail();
+        reply.setProduct(product);
+        reply.setEmailType(EmailType.INCOMING);
+        reply.setSubject("Re: Halal Status Inquiry");
+        reply.setBody("Our gelatin is plant-based.");
+        reply.setReceivedAt(LocalDateTime.now());
+        reply.setSuggestedStatus(suggested);
+        reply.setSuggestedReason(suggested == null ? null : "Manufacturer confirmed plant-based gelatin");
+        reply.setReviewStatus(reviewStatus);
+        return manufacturerEmailRepository.save(reply);
+    }
+
+    @Test
+    void pendingReplies_listsOnlyUnreviewedReplies() throws Exception {
+        setRole(UserRole.SCHOLAR);
+        Product p = saveProduct("901", ProductStatus.DOUBTFUL);
+        ManufacturerEmail pending = saveReply(p, ProductStatus.HALAL, ReviewStatus.PENDING);
+        saveReply(p, ProductStatus.HALAL, ReviewStatus.APPROVED);
+
+        mockMvc.perform(get("/api/admin/replies/pending").header("Authorization", TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].replyId").value(pending.getId()))
+                .andExpect(jsonPath("$[0].currentStatus").value("DOUBTFUL"))
+                .andExpect(jsonPath("$[0].suggestedStatus").value("HALAL"));
+    }
+
+    @Test
+    void approveReply_withoutStatus_appliesAiSuggestion() throws Exception {
+        setRole(UserRole.SCHOLAR);
+        Product p = saveProduct("902", ProductStatus.DOUBTFUL);
+        p.setReVerifying(true);
+        productRepository.save(p);
+        ManufacturerEmail reply = saveReply(p, ProductStatus.HALAL, ReviewStatus.PENDING);
+
+        mockMvc.perform(post("/api/admin/replies/" + reply.getId() + "/approve").header("Authorization", TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("HALAL"));
+
+        Product updated = productRepository.findById(p.getId()).orElseThrow();
+        assertEquals(ProductStatus.HALAL, updated.getStatus());
+        assertEquals("Manufacturer confirmed plant-based gelatin", updated.getVerdictReason());
+        assertFalse(updated.isReVerifying());
+
+        ManufacturerEmail reviewed = manufacturerEmailRepository.findById(reply.getId()).orElseThrow();
+        assertEquals(ReviewStatus.APPROVED, reviewed.getReviewStatus());
+        assertEquals(USER_EMAIL, reviewed.getReviewedBy());
+
+        List<VerdictHistory> history = verdictHistoryRepository.findByProductOrderByChangedAtDesc(updated);
+        assertEquals(1, history.size());
+        assertEquals(USER_EMAIL, history.get(0).getChangedBy().getEmail());
+    }
+
+    @Test
+    void approveReply_reviewerCanSetDifferentVerdict() throws Exception {
+        setRole(UserRole.ADMIN);
+        Product p = saveProduct("903", ProductStatus.DOUBTFUL);
+        ManufacturerEmail reply = saveReply(p, ProductStatus.HALAL, ReviewStatus.PENDING);
+
+        mockMvc.perform(post("/api/admin/replies/" + reply.getId() + "/approve")
+                        .param("status", "HARAM")
+                        .param("reason", "Gelatin is from pork")
+                        .header("Authorization", TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("HARAM"));
+
+        Product updated = productRepository.findById(p.getId()).orElseThrow();
+        assertEquals(ProductStatus.HARAM, updated.getStatus());
+        assertEquals("Gelatin is from pork", updated.getVerdictReason());
+    }
+
+    @Test
+    void approveReply_noSuggestionAndNoStatus_returns400() throws Exception {
+        setRole(UserRole.ADMIN);
+        Product p = saveProduct("904", ProductStatus.DOUBTFUL);
+        ManufacturerEmail reply = saveReply(p, null, ReviewStatus.PENDING);
+
+        mockMvc.perform(post("/api/admin/replies/" + reply.getId() + "/approve").header("Authorization", TOKEN))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(ProductStatus.DOUBTFUL, productRepository.findById(p.getId()).orElseThrow().getStatus());
+    }
+
+    @Test
+    void approveReply_alreadyReviewed_returns400() throws Exception {
+        setRole(UserRole.ADMIN);
+        Product p = saveProduct("905", ProductStatus.DOUBTFUL);
+        ManufacturerEmail reply = saveReply(p, ProductStatus.HALAL, ReviewStatus.REJECTED);
+
+        mockMvc.perform(post("/api/admin/replies/" + reply.getId() + "/approve").header("Authorization", TOKEN))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void rejectReply_leavesProductUnchanged() throws Exception {
+        setRole(UserRole.SCHOLAR);
+        Product p = saveProduct("906", ProductStatus.DOUBTFUL);
+        ManufacturerEmail reply = saveReply(p, ProductStatus.HALAL, ReviewStatus.PENDING);
+
+        mockMvc.perform(post("/api/admin/replies/" + reply.getId() + "/reject").header("Authorization", TOKEN))
+                .andExpect(status().isOk());
+
+        assertEquals(ProductStatus.DOUBTFUL, productRepository.findById(p.getId()).orElseThrow().getStatus());
+        assertEquals(ReviewStatus.REJECTED,
+                manufacturerEmailRepository.findById(reply.getId()).orElseThrow().getReviewStatus());
+    }
+
+    @Test
+    void regularUser_cannotReviewReplies() throws Exception {
+        Product p = saveProduct("907", ProductStatus.DOUBTFUL);
+        ManufacturerEmail reply = saveReply(p, ProductStatus.HALAL, ReviewStatus.PENDING);
+
+        mockMvc.perform(get("/api/admin/replies/pending").header("Authorization", TOKEN))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/admin/replies/" + reply.getId() + "/approve").header("Authorization", TOKEN))
                 .andExpect(status().isForbidden());
     }
 }

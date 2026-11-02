@@ -26,14 +26,30 @@ Why things are the way they are. Newest decisions at the top of each section.
   `company_contacts`, including "nothing found". Failed lookups are not cached.
 - **Cutoff 50.** Based on a 20-company test. Only Hunter emails scoring 50+ are saved.
   Below 50 or none = the product goes to a scholar/professional queue in the admin backend.
-- **Auto-send is OFF.** The scoring has limited real-world testing and a wrong email to a company
-  wastes the contact. Turn on only after the outreach redesign.
-- **Known scoring gaps (fixes frozen with outreach):** wrong-company domains can still pass
+- **`OUTREACH_AUTO_SEND` is the kill switch (Adham).** When false (the default), nothing sends on
+  its own: no manual-contact first sends, no re-asks. Every send is then done by hand from the
+  pending list.
+- **Known scoring gaps (fixes waiting on the team):** wrong-company domains can still pass
   (Conagra resolved to congobrands.com, scored 54), .org nonprofits can pass, generic info@ can
   beat consumer.affairs@, some foreign offices aren't detected.
-- **Proposed outreach redesign (waiting on team):** ask each company once per ingredient and reuse
-  the answer; human approval before sending unless the contact is curated; human review of
-  replies before any verdict changes; curated contacts for the top ~30 US manufacturers.
+- **Outreach is one email per product (Adham).** Sources can differ between products from the same
+  company, so answers are never reused across products, even if a company says "all our products".
+  Re-ask to catch source changes: when a product is scanned 3+ months after the last email to its
+  manufacturer, and its ingredients still match a DOUBTFUL rule, the email is sent again
+  automatically (manual contacts and Hunter contacts scoring 50+). No scan = no re-ask. While
+  waiting for the new reply, the product keeps its last verdict with `reVerifying = true`.
+- **Manufacturer replies need human review (Adham).** AI only suggests a verdict; the product does
+  not change until an ADMIN or SCHOLAR approves. The reviewer can approve, reject, or set a different
+  verdict. Users are notified only after approval. 3-month re-ask replies are reviewed too, even if
+  the verdict is unchanged (for now). Replies show in the admin/scholar frontend queue; reviewers
+  are not emailed. Endpoints: `GET /api/admin/replies/pending`, `POST /api/admin/replies/{id}/approve`
+  (optional `status` and `reason`), `POST /api/admin/replies/{id}/reject`. Approving clears
+  `reVerifying`.
+- **No curated contact list for the top ~30 US manufacturers (Adham).** Dropped. Manual contacts
+  can still be saved one at a time via `PUT /api/admin/company-contacts`.
+- **Sending (Adham).** Manual (human-checked) contacts auto-send on scan. Hunter contacts wait in
+  the pending list for an ADMIN or SCHOLAR to send. The email uses the fixed template (no editing
+  before sending).
 - **Why not fully automatic:** in testing, Hunter had a correct consumer email for about 6 of 20
   big US food companies. 8 had no email at all (many big brands only use web forms or phone).
 - **No-signup notify: dropped.**
@@ -44,12 +60,13 @@ Why things are the way they are. Newest decisions at the top of each section.
 - **Only numeric product IDs are public** (`GET /api/products/{id:\d+}`). The old `{id}` rule
   also matched words like "history" and made protected routes public.
 - **Missing Authorization header returns 401**, not 500.
-- **`/api/admin/**` is ADMIN-only.** The first admin is set via SQL; after that, use the
-  role-promotion endpoint.
+- **`/api/admin/**` is ADMIN-only, except scholar queues.** SCHOLAR can also read
+  `GET /api/admin/outreach/pending` and `/outreach/missing-contact`, and use `/api/admin/replies/**`.
+  The first admin is set via SQL; after that, use the role-promotion endpoint.
 
 ## Notifications
-- **Waitlist users get email and push** when a verdict changes, from an admin override or a
-  manufacturer reply.
+- **Waitlist users get email and push** when a verdict changes, from an admin override or an
+  approved manufacturer reply.
 - **Admin no-reply alerts go to admin@luqmah.app** (ADMIN_ALERT_EMAIL), not the Resend inbound
   address.
 

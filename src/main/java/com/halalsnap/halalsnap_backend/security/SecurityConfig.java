@@ -48,6 +48,7 @@ public class SecurityConfig {
                         // scholars review these queues too; must come before the /api/admin/** rule
                         .requestMatchers(HttpMethod.GET, "/api/admin/outreach/pending", "/api/admin/outreach/missing-contact")
                                 .hasAnyRole("ADMIN", "SCHOLAR")
+                        .requestMatchers("/api/admin/replies/**").hasAnyRole("ADMIN", "SCHOLAR")
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.POST, "/api/verdict/override/**").hasAnyRole("ADMIN", "SCHOLAR")
                         .requestMatchers(HttpMethod.PATCH, "/api/products/*/manufacturer-email").hasAnyRole("ADMIN", "SCHOLAR")

@@ -30,4 +30,17 @@ public class ManufacturerEmail {
 
     private LocalDateTime sentAt;
     private LocalDateTime receivedAt;
+
+    // Incoming replies only: the AI's suggested verdict, which a human must review before it applies.
+    @Enumerated(EnumType.STRING)
+    private ProductStatus suggestedStatus;
+
+    @Column(columnDefinition = "TEXT")
+    private String suggestedReason;
+
+    @Enumerated(EnumType.STRING)
+    private ReviewStatus reviewStatus;
+
+    private String reviewedBy;
+    private LocalDateTime reviewedAt;
 }

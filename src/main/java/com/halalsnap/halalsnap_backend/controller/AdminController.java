@@ -13,7 +13,9 @@ import com.halalsnap.halalsnap_backend.repository.AppUserRepository;
 import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
 import com.halalsnap.halalsnap_backend.service.CompanyContactService;
+import com.halalsnap.halalsnap_backend.service.VerdictService;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Duration;
@@ -33,15 +35,18 @@ public class AdminController {
     private final ManufacturerEmailRepository manufacturerEmailRepository;
     private final ProductRepository productRepository;
     private final CompanyContactService companyContactService;
+    private final VerdictService verdictService;
 
     public AdminController(AppUserRepository appUserRepository,
                            ManufacturerEmailRepository manufacturerEmailRepository,
                            ProductRepository productRepository,
-                           CompanyContactService companyContactService) {
+                           CompanyContactService companyContactService,
+                           VerdictService verdictService) {
         this.appUserRepository = appUserRepository;
         this.manufacturerEmailRepository = manufacturerEmailRepository;
         this.productRepository = productRepository;
         this.companyContactService = companyContactService;
+        this.verdictService = verdictService;
     }
 
     @PatchMapping("/users/{email}/role")
@@ -132,6 +137,50 @@ public class AdminController {
         return ResponseEntity.ok(result);
     }
 
+    /** Manufacturer replies waiting for an ADMIN or SCHOLAR, oldest first, with the AI's suggestion. */
+    @GetMapping("/replies/pending")
+    public ResponseEntity<List<PendingReply>> pendingReplies() {
+        List<PendingReply> result = verdictService.pendingReplies().stream()
+                .map(reply -> new PendingReply(
+                        reply.getId(),
+                        reply.getProduct().getId(),
+                        reply.getProduct().getName(),
+                        reply.getProduct().getCompany(),
+                        reply.getProduct().getStatus(),
+                        reply.getSubject(),
+                        reply.getBody(),
+                        reply.getReceivedAt(),
+                        reply.getSuggestedStatus(),
+                        reply.getSuggestedReason()))
+                .toList();
+        return ResponseEntity.ok(result);
+    }
+
+    /**
+     * Applies a reply's verdict. Leave status out to accept the AI suggestion, or pass one to
+     * set a different verdict. reason is optional and defaults to the AI's reason.
+     */
+    @PostMapping("/replies/{replyId}/approve")
+    public ResponseEntity<Map<String, String>> approveReply(
+            @PathVariable Long replyId,
+            @RequestParam(required = false) ProductStatus status,
+            @RequestParam(required = false) String reason) {
+        String reviewer = SecurityContextHolder.getContext().getAuthentication().getName();
+        Product product = verdictService.approveReply(replyId, status, reason, reviewer);
+        return ResponseEntity.ok(Map.of(
+                "productId", String.valueOf(product.getId()),
+                "status", product.getStatus().name()
+        ));
+    }
+
+    /** Dismisses a reply. The product keeps its current verdict. */
+    @PostMapping("/replies/{replyId}/reject")
+    public ResponseEntity<String> rejectReply(@PathVariable Long replyId) {
+        String reviewer = SecurityContextHolder.getContext().getAuthentication().getName();
+        verdictService.rejectReply(replyId, reviewer);
+        return ResponseEntity.ok("Reply rejected");
+    }
+
     @GetMapping("/company-contacts")
     public ResponseEntity<List<CompanyContact>> listCompanyContacts() {
         return ResponseEntity.ok(companyContactService.listAll());
@@ -168,6 +217,10 @@ public class AdminController {
 
     public record PendingOutreach(Long productId, String productName, String company,
                                   String barcode, String manufacturerEmail) {}
+
+    public record PendingReply(Long replyId, Long productId, String productName, String company,
+                               ProductStatus currentStatus, String subject, String body, LocalDateTime receivedAt,
+                               ProductStatus suggestedStatus, String suggestedReason) {}
 
     public record MissingContactCompany(String company, int productCount, List<MissingContactProduct> products) {}
 

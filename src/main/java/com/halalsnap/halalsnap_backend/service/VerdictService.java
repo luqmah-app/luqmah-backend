@@ -1,13 +1,16 @@
 package com.halalsnap.halalsnap_backend.service;
 
+import com.halalsnap.halalsnap_backend.exception.BadRequestException;
 import com.halalsnap.halalsnap_backend.exception.ResourceNotFoundException;
 import com.halalsnap.halalsnap_backend.model.*;
 import com.halalsnap.halalsnap_backend.repository.AppUserRepository;
+import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
 import com.halalsnap.halalsnap_backend.repository.VerdictHistoryRepository;
 import com.halalsnap.halalsnap_backend.repository.WaitlistRepository;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 
@@ -17,16 +20,19 @@ public class VerdictService {
     private final WaitlistRepository waitlistRepository;
     private final AppUserRepository appUserRepository;
     private final VerdictHistoryRepository verdictHistoryRepository;
+    private final ManufacturerEmailRepository manufacturerEmailRepository;
     private final EmailService emailService;
     private final PushService pushService;
 
     public VerdictService(ProductRepository productRepository, WaitlistRepository waitlistRepository,
                           AppUserRepository appUserRepository, VerdictHistoryRepository verdictHistoryRepository,
+                          ManufacturerEmailRepository manufacturerEmailRepository,
                           EmailService emailService, PushService pushService) {
         this.productRepository = productRepository;
         this.waitlistRepository = waitlistRepository;
         this.appUserRepository = appUserRepository;
         this.verdictHistoryRepository = verdictHistoryRepository;
+        this.manufacturerEmailRepository = manufacturerEmailRepository;
         this.emailService = emailService;
         this.pushService = pushService;
     }
@@ -51,6 +57,72 @@ public class VerdictService {
         verdictHistoryRepository.save(history);
 
         notifyWaitlist(product, newStatus);
+    }
+
+    /**
+     * Applies a reviewed manufacturer reply. status is the reviewer's verdict (null = take the AI
+     * suggestion); reason falls back to the AI's reason. Clears reVerifying, records history and
+     * notifies the waitlist only when the verdict actually changes.
+     */
+    public Product approveReply(Long replyId, ProductStatus status, String reason, String reviewerEmail) {
+        ManufacturerEmail reply = pendingReply(replyId);
+
+        ProductStatus finalStatus = status != null ? status : reply.getSuggestedStatus();
+        if (finalStatus == null) {
+            throw new BadRequestException("No AI suggestion for this reply; pass a status");
+        }
+
+        AppUser reviewer = appUserRepository.findByEmail(reviewerEmail)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+
+        Product product = reply.getProduct();
+        ProductStatus oldStatus = product.getStatus();
+
+        product.setStatus(finalStatus);
+        product.setVerdictReason(reason != null ? reason : reply.getSuggestedReason());
+        product.setReVerifying(false);
+        productRepository.save(product);
+
+        markReviewed(reply, ReviewStatus.APPROVED, reviewerEmail);
+
+        if (oldStatus != finalStatus) {
+            VerdictHistory history = new VerdictHistory();
+            history.setProduct(product);
+            history.setChangedBy(reviewer);
+            history.setPreviousStatus(oldStatus);
+            history.setNewStatus(finalStatus);
+            verdictHistoryRepository.save(history);
+
+            notifyWaitlist(product, finalStatus);
+        }
+        return product;
+    }
+
+    /** Dismisses a reply without touching the product. */
+    public void rejectReply(Long replyId, String reviewerEmail) {
+        markReviewed(pendingReply(replyId), ReviewStatus.REJECTED, reviewerEmail);
+    }
+
+    public List<ManufacturerEmail> pendingReplies() {
+        return manufacturerEmailRepository
+                .findByEmailTypeAndReviewStatusOrderByReceivedAtAsc(EmailType.INCOMING, ReviewStatus.PENDING);
+    }
+
+    private ManufacturerEmail pendingReply(Long replyId) {
+        ManufacturerEmail reply = manufacturerEmailRepository.findById(replyId)
+                .filter(email -> email.getEmailType() == EmailType.INCOMING)
+                .orElseThrow(() -> new ResourceNotFoundException("Reply not found"));
+        if (reply.getReviewStatus() != ReviewStatus.PENDING) {
+            throw new BadRequestException("Reply has already been reviewed");
+        }
+        return reply;
+    }
+
+    private void markReviewed(ManufacturerEmail reply, ReviewStatus reviewStatus, String reviewerEmail) {
+        reply.setReviewStatus(reviewStatus);
+        reply.setReviewedBy(reviewerEmail);
+        reply.setReviewedAt(LocalDateTime.now());
+        manufacturerEmailRepository.save(reply);
     }
 
     /**

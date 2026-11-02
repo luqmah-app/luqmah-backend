@@ -8,10 +8,9 @@ import com.halalsnap.halalsnap_backend.model.EmailType;
 import com.halalsnap.halalsnap_backend.model.ManufacturerEmail;
 import com.halalsnap.halalsnap_backend.model.Product;
 import com.halalsnap.halalsnap_backend.model.ProductStatus;
-import com.halalsnap.halalsnap_backend.model.VerdictHistory;
+import com.halalsnap.halalsnap_backend.model.ReviewStatus;
 import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
-import com.halalsnap.halalsnap_backend.repository.VerdictHistoryRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -51,20 +50,14 @@ public class InboundEmailService {
 
     private final ProductRepository productRepository;
     private final ManufacturerEmailRepository manufacturerEmailRepository;
-    private final VerdictHistoryRepository verdictHistoryRepository;
-    private final VerdictService verdictService;
     private final ObjectMapper objectMapper = new ObjectMapper()
             .disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES);
     private final RestClient restClient = RestClient.create();
 
     public InboundEmailService(ProductRepository productRepository,
-                               ManufacturerEmailRepository manufacturerEmailRepository,
-                               VerdictHistoryRepository verdictHistoryRepository,
-                               VerdictService verdictService) {
+                               ManufacturerEmailRepository manufacturerEmailRepository) {
         this.productRepository = productRepository;
         this.manufacturerEmailRepository = manufacturerEmailRepository;
-        this.verdictHistoryRepository = verdictHistoryRepository;
-        this.verdictService = verdictService;
     }
 
     public void verifySignature(String rawBody, String svixId, String svixTimestamp, String svixSignature) {
@@ -118,8 +111,8 @@ public class InboundEmailService {
         }
 
         ResendReceivedEmail email = fetchReceivedEmail(event.getData().getEmailId());
-        Product product = recordReply(email);
-        updateVerdictFromReply(product, email.getText());
+        ManufacturerEmail reply = recordReply(email);
+        suggestVerdict(reply);
         return true;
     }
 
@@ -131,7 +124,7 @@ public class InboundEmailService {
                 .body(ResendReceivedEmail.class);
     }
 
-    private Product recordReply(ResendReceivedEmail email) {
+    private ManufacturerEmail recordReply(ResendReceivedEmail email) {
         Long productId = extractProductId(email == null ? null : email.getTo());
 
         Product product = productRepository.findById(productId)
@@ -143,14 +136,21 @@ public class InboundEmailService {
         reply.setSubject(email.getSubject());
         reply.setBody(email.getText());
         reply.setReceivedAt(LocalDateTime.now());
+        // every reply waits for an ADMIN or SCHOLAR, even if the AI can't read it
+        reply.setReviewStatus(ReviewStatus.PENDING);
 
-        manufacturerEmailRepository.save(reply);
-        return product;
+        return manufacturerEmailRepository.save(reply);
     }
 
-    private void updateVerdictFromReply(Product product, String replyBody) {
+    /**
+     * Asks the AI for a suggested verdict and stores it on the reply. The product is not changed
+     * here; a reviewer applies the verdict (see VerdictService.approveReply).
+     */
+    private void suggestVerdict(ManufacturerEmail reply) {
+        Product product = reply.getProduct();
+        String replyBody = reply.getBody();
         if (replyBody == null || replyBody.isBlank()) {
-            log.warn("Inbound reply had no body text; skipping verdict update for product {}", product.getId());
+            log.warn("Inbound reply had no body text; no AI suggestion for product {}", product.getId());
             return;
         }
 
@@ -165,24 +165,9 @@ public class InboundEmailService {
                     .body(AiReplyResponse.class);
 
             if (analysis != null && analysis.verdict() != null) {
-                ProductStatus previousStatus = product.getStatus();
-                ProductStatus newStatus = ProductStatus.valueOf(analysis.verdict());
-
-                product.setStatus(newStatus);
-                product.setVerdictReason(analysis.reason());
-                productRepository.save(product);
-
-                if (previousStatus != newStatus) {
-                    VerdictHistory history = new VerdictHistory();
-                    history.setProduct(product);
-                    history.setPreviousStatus(previousStatus);
-                    history.setNewStatus(newStatus);
-                    history.setChangedBy(null); // automated change from manufacturer reply
-                    verdictHistoryRepository.save(history);
-
-                    // tell everyone waiting on this product
-                    verdictService.notifyWaitlist(product, newStatus);
-                }
+                reply.setSuggestedStatus(ProductStatus.valueOf(analysis.verdict()));
+                reply.setSuggestedReason(analysis.reason());
+                manufacturerEmailRepository.save(reply);
             }
         } catch (Exception e) {
             log.error("Could not parse manufacturer reply for product {}: {}", product.getId(), e.getMessage());

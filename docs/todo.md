@@ -2,12 +2,13 @@
 
 Update this file when an item is done, decided, or blocked.
 
-## Waiting on the team (outreach, frozen until decided)
-- Outreach redesign: ask once per company per ingredient, human review of replies before verdicts
-  change, curated contacts for the top ~30 US manufacturers
+## Waiting on Adham
+- Set OUTREACH_AUTO_SEND=true on Render when ready for real outreach emails (manual-contact first
+  sends and 3-month re-asks stay off until then)
+
+## Waiting on the team
 - Remaining scoring fixes: domain-name match, .org penalty, "affairs" keyword, foreign-office
   penalty, disqualify foodservice/PR
-- Auto-send stays off
 
 ## Blocked on Idris (mobile)
 - Push notifications: waiting on his Firebase answer and app-side token registration, then set
@@ -24,7 +25,7 @@ Update this file when an item is done, decided, or blocked.
   returns 403")
 
 ## After backend complete, before launch
-- Admin frontend
+- Admin frontend (includes the reply review queue: `/api/admin/replies/*`)
 
 ## Maybe someday
 - Boycott list (separate field, never blended into halal status)

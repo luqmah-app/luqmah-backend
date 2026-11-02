@@ -3,6 +3,7 @@ package com.halalsnap.halalsnap_backend.repository;
 import com.halalsnap.halalsnap_backend.model.EmailType;
 import com.halalsnap.halalsnap_backend.model.ManufacturerEmail;
 import com.halalsnap.halalsnap_backend.model.Product;
+import com.halalsnap.halalsnap_backend.model.ReviewStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.time.LocalDateTime;
@@ -19,4 +20,7 @@ public interface ManufacturerEmailRepository extends JpaRepository<ManufacturerE
 
     // one product's emails of one type, for resends
     List<ManufacturerEmail> findByProductAndEmailType(Product product, EmailType emailType);
+
+    // replies waiting for human review, oldest first
+    List<ManufacturerEmail> findByEmailTypeAndReviewStatusOrderByReceivedAtAsc(EmailType emailType, ReviewStatus reviewStatus);
 }

@@ -1,8 +1,8 @@
 # Luqmah backend (HalalSnap-Backend)
 
 Halal food barcode scanner. Scan barcode -> fetch product from OpenFoodFacts -> verdict from the
-ingredient rules table (HALAL / DOUBTFUL / HARAM) -> optional manufacturer outreach -> AI parses
-manufacturer replies.
+ingredient rules table (HALAL / DOUBTFUL / HARAM) -> optional manufacturer outreach -> AI suggests a
+verdict from manufacturer replies -> ADMIN or SCHOLAR approves it.
 
 ## Stack
 - Spring Boot 4.0.6, Java 17, Maven wrapper, Docker. Deployed on Render (push to main auto-deploys).
@@ -19,7 +19,10 @@ manufacturer replies.
 - The app is US-only. Contact scoring always targets the US market.
 - Manufacturer contacts: manual (curated) emails always win. Hunter emails are saved only if they
   score 50+ (OUTREACH_MIN_SCORE). Below 50 or none = goes to a scholar queue as "no contact".
-- Outreach auto-send is OFF (OUTREACH_AUTO_SEND=false). Outreach redesign is frozen pending the team.
+- Outreach is one email per product. Manual contacts auto-send on first scan; Hunter contacts wait
+  for an ADMIN or SCHOLAR to send. A scan 3+ months after the last email re-asks if the ingredients
+  are still DOUBTFUL. OUTREACH_AUTO_SEND is the kill switch for all of it (currently false).
+- Manufacturer replies never change a verdict on their own: AI suggests, a human approves.
 - Guests must send `X-Device-Id`; 10 scans/day per device, 30 requests/min per IP.
 
 ## How Adham works
