@@ -62,26 +62,47 @@ public class EmailService {
         return "product-" + productId + "@" + inboundEmailDomain;
     }
 
+    /**
+     * Outreach email. Each flagged ingredient gets the exact question the scholar ruling needs
+     * answered (see docs/decisions.md), numbered so the reply can follow along.
+     */
     public String buildManufacturerEmail(String productName, String company, List<String> flaggedIngredients) {
-        StringBuilder ingredientLines = new StringBuilder();
-        if (flaggedIngredients != null && !flaggedIngredients.isEmpty()) {
+        StringBuilder questions = new StringBuilder();
+        int number = 1;
+        if (flaggedIngredients != null) {
             for (String ingredient : flaggedIngredients) {
-                ingredientLines.append("  - ").append(ingredient).append("\n");
+                questions.append(number++).append(". ").append(ingredientQuestion(ingredient)).append("\n\n");
             }
-        } else {
-            ingredientLines.append("  - (specific ingredients requiring clarification)\n");
         }
+        if (number == 1) {
+            questions.append(number++).append(". Do any ingredients in this product come from animal sources")
+                    .append(" or contain alcohol? If so, which ones and from what source?\n\n");
+        }
+        questions.append(number).append(". Is this product certified halal? If so, by which organization")
+                .append(" (for example HMS, HFSAA, HMC or HMA)?\n\n");
 
         String companyName = (company != null && !company.isEmpty()) ? company : "team";
 
         return "Dear " + companyName + " team,\n\n"
                 + "We're reaching out on behalf of Luqmah, a service that helps Muslim consumers verify the halal status of food products.\n\n"
-                + "We're currently reviewing " + productName + " and would appreciate clarification on the source and processing of the following ingredient(s):\n\n"
-                + ingredientLines
-                + "\n"
-                + "Specifically, we'd like to know whether these ingredients are derived from animal, plant, or synthetic sources, and if animal-derived, the method of processing.\n\n"
+                + "We're currently reviewing " + productName + " and would appreciate answers to the following questions:\n\n"
+                + questions
                 + "Thank you for your time and transparency.\n\n"
                 + "Best regards,\n"
                 + "The Luqmah Team";
+    }
+
+    private static String ingredientQuestion(String ingredient) {
+        String name = ingredient.toLowerCase();
+        if (name.contains("gelatin")) {
+            return ingredient + ": Is it made from fish, beef (bovine), pork (porcine), or another source?"
+                    + " If it comes from an animal other than fish, is it halal-certified?";
+        }
+        if (name.contains("natural flavor")) {
+            return ingredient + ": Can you confirm the flavors are not derived from wine or date-derived alcohol,"
+                    + " and contain no animal-derived sources except dairy?";
+        }
+        return ingredient + ": Is it derived from plant, animal, synthetic or microbial sources?"
+                + " If animal, which animal, and is it halal-certified? Is any alcohol used in making it?";
     }
 }

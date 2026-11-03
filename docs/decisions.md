@@ -14,6 +14,30 @@ Why things are the way they are. Newest decisions at the top of each section.
   rule is HARAM or DOUBTFUL.
 - **Removed duplicate rules.** Glycerol (duplicate of Glycerine) deleted; "glyceryl monostearate"
   removed from Mono- and Diglycerides (it has its own rule). Same status, so no verdict changes.
+- **Manufacturer statements (scholar ruling, Sakib, 2026-11).** A written reply can change a
+  verdict, decided manually by a reviewer. Gelatin: check for fish first (fish gelatin is halal;
+  some kosher products switch bovine to fish). Bovine gelatin is flagged unless the product has a
+  proper halal certification (e.g. HMS, HFSAA, HMC, HMA); with one it can become HALAL. Natural
+  flavors: HALAL if the company confirms "not derived from wine or date-derived alcohol, and no
+  animal-derived sources except dairy". Companies often call flavors "proprietary"; without that
+  confirmation it stays DOUBTFUL.
+- **Outreach email and AI prompt follow the ruling.** The email asks each flagged ingredient the
+  exact question the ruling needs (gelatin: fish/bovine/porcine and halal certification; natural
+  flavors: the wine/date alcohol and animal-except-dairy confirmation) plus whether the product is
+  halal-certified and by whom. The AI (`/parse-reply`, now sent the flagged ingredients) applies the
+  same rules and suggests HALAL only when every flagged ingredient is cleared. Uncertified bovine
+  is suggested as DOUBTFUL and flagged for the reviewer, who decides the final verdict (Adham).
+  Kosher certification does not count as halal (Adham).
+- **No strictness levels (scholar ruling).** Keep the DOUBTFUL and HARAM labels and let the
+  consumer decide. Guidance: in principle avoid DOUBTFUL like HARAM, but consuming DOUBTFUL is not
+  called sinful.
+- **No madhhab selection (scholar ruling).** One consistent methodology for everyone. Where there is
+  room for caution (e.g. trace alcohol, seafood, shellac as "mukhtalaf fih"), show a disclaimer
+  instead of separate madhhab rulings. Clear-cut rulings (porcine = haram, gelatin must be from a
+  halal-slaughtered animal) carry no madhhab label.
+- **Source document:** "An Islamic Perspective on Ingredients" by Sakib Ibn Shahinah (last updated
+  2026-10-28). Focus verification on the ingredients it marks "mawquf"; don't chase every FDA
+  ingredient.
 - **Re-verification never resets to UNKNOWN.** Expired products are re-checked against the rules
   table. HALAL/HARAM results refresh the verdict. DOUBTFUL keeps the last verdict and sets
   `reVerifying = true`.

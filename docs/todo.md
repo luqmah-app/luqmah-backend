@@ -6,14 +6,20 @@ Update this file when an item is done, decided, or blocked.
 - Set OUTREACH_AUTO_SEND=true on Render when ready for real outreach emails (manual-contact first
   sends and 3-month re-asks stay off until then)
 
+## Ready to build
+- Fix ingredient rules to match the PDF (Cream of Tartar HARAM is missing; Antioxidant missing);
+  needs SQL on the live DB and the seed file
+- Disclaimers for "room for caution" items (trace alcohol, seafood, shellac)
+
 ## Blocked on Idris (mobile)
 - Push notifications: waiting on his Firebase answer and app-side token registration, then set
   FIREBASE_SERVICE_ACCOUNT_JSON on Render
+- App text explaining DOUBTFUL: avoid in principle, like HARAM, but not sinful
 
-## Blocked on a scholar/mufti
-- Whether a manufacturer's statement counts as enough evidence to change a verdict
-- Strictness tier verdicts
-- Madhhab/school rulings
+## Blocked on the scholar (Sakib)
+- Seafood: which ingredients get the disclaimer, and what verdict?
+- PDF contradictions: Bone Char (rules DOUBTFUL, PDF halal), Lecithin/Vanillin/Antioxidants (halal in
+  Table A, mawquf in Table D), Yeast (all yeast DOUBTFUL flags most bread)
 
 ## At the very end
 - Re-evaluate email scoring with real data: run Hunter for ~20 big US food companies, check picks

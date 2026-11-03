@@ -159,7 +159,10 @@ public class InboundEmailService {
                     .uri(aiServiceUrl + "/parse-reply")
                     .body(Map.of(
                             "email_body", replyBody,
-                            "product_name", product.getName() == null ? "" : product.getName()
+                            "product_name", product.getName() == null ? "" : product.getName(),
+                            // so the AI only suggests HALAL when every flagged ingredient is cleared
+                            "flagged_ingredients", product.getFlaggedIngredients() == null
+                                    ? List.of() : List.copyOf(product.getFlaggedIngredients())
                     ))
                     .retrieve()
                     .body(AiReplyResponse.class);
