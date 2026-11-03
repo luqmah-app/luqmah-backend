@@ -5,8 +5,6 @@ Update this file when an item is done, decided, or blocked.
 ## Waiting on Adham
 - Set OUTREACH_AUTO_SEND=true on Render when ready for real outreach emails (manual-contact first
   sends and 3-month re-asks stay off until then)
-- Run the Cream of Tartar SQL on the live DB (already in `mashbuh_seed.json`), then redeploy so
-  the rules reload
 - Disclaimers: decide how they work (where the text lives, how the app shows it) and the wording
   for trace alcohol and shellac
 
