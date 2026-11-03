@@ -15,6 +15,7 @@ import com.halalsnap.halalsnap_backend.repository.VerdictHistoryRepository;
 import com.halalsnap.halalsnap_backend.repository.WaitlistRepository;
 import com.halalsnap.halalsnap_backend.scheduler.ProductScheduler;
 import com.halalsnap.halalsnap_backend.service.EmailService;
+import com.halalsnap.halalsnap_backend.service.IngredientRuleService;
 import com.halalsnap.halalsnap_backend.service.JwtService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -68,6 +69,9 @@ class IntegrationTests {
 
     @Autowired
     private ProductScheduler productScheduler;
+
+    @Autowired
+    private IngredientRuleService ingredientRuleService;
 
     @MockitoBean
     private JwtService jwtService;
@@ -386,6 +390,21 @@ class IntegrationTests {
         assertEquals(ProductStatus.DOUBTFUL, productRepository.findById(p.getId()).orElseThrow().getStatus());
         assertEquals(ReviewStatus.REJECTED,
                 manufacturerEmailRepository.findById(reply.getId()).orElseThrow().getReviewStatus());
+    }
+
+    // ---- Ingredient rules (seeded from mashbuh_seed.json) ----
+
+    @Test
+    void creamOfTartar_isHaram_butTartaricAcidIsNotFlagged() {
+        // the seeder runs after the service first loads, so reload from the seeded table
+        ingredientRuleService.loadRules();
+
+        IngredientRuleService.VerdictResult creamOfTartar = ingredientRuleService.evaluate("sugar, cream of tartar, salt");
+        assertEquals(ProductStatus.HARAM, creamOfTartar.status());
+        assertEquals(List.of("Cream of Tartar"), creamOfTartar.flaggedIngredients());
+
+        assertEquals(ProductStatus.HARAM, ingredientRuleService.evaluate("potassium bitartrate").status());
+        assertEquals(ProductStatus.HALAL, ingredientRuleService.evaluate("sugar, tartaric acid").status());
     }
 
     // ---- No-reply alert ----

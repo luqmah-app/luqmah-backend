@@ -42,6 +42,18 @@
     ]
   },
   {
+    "ingredient": "Cream of Tartar",
+    "status": "HARAM",
+    "category": "alcohol",
+    "condition": "",
+    "reason": "Byproduct of wine fermentation; istihalah does not occur",
+    "aliases": [
+      "potassium bitartrate",
+      "potassium hydrogen tartrate",
+      "potassium acid tartrate"
+    ]
+  },
+  {
     "ingredient": "Artificial Flavors",
     "status": "DOUBTFUL",
     "category": "source-uncertain",
