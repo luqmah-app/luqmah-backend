@@ -329,7 +329,8 @@
       "e 904",
       "904",
       "lac resin"
-    ]
+    ],
+    "disclaimer": "Scholars and halal certifiers differ on shellac, which comes from the lac insect. It is advisable to avoid it because of this dispute."
   },
   {
     "ingredient": "Sodium Lauryl Sulfate",
@@ -414,7 +415,8 @@
     "aliases": [
       "vanilla flavor",
       "vanilla flavour"
-    ]
+    ],
+    "disclaimer": "May contain trace alcohol used as a solvent, usually synthetic. Hanafis permit trace alcohol that is not from wine or dates; other madhhabs are stricter, so their followers should take extra caution."
   },
   {
     "ingredient": "Vanilla Extract",
@@ -426,7 +428,8 @@
       "natural vanilla extract",
       "vanilla essence",
       "pure vanilla extract"
-    ]
+    ],
+    "disclaimer": "May contain trace alcohol used as a solvent, usually synthetic. Hanafis permit trace alcohol that is not from wine or dates; other madhhabs are stricter, so their followers should take extra caution."
   },
   {
     "ingredient": "Vanillin",

@@ -457,6 +457,22 @@ class IntegrationTests {
         assertEquals(1, ingredientRuleService.evaluate("imitation crab, crab extract").disclaimers().size());
     }
 
+    @Test
+    void shellacAndVanilla_carryDisclaimers() {
+        ingredientRuleService.loadRules();
+
+        IngredientRuleService.VerdictResult shellac = ingredientRuleService.evaluate("sugar, shellac");
+        assertEquals(ProductStatus.DOUBTFUL, shellac.status());
+        assertTrue(shellac.disclaimers().get(0).contains("shellac"));
+
+        IngredientRuleService.VerdictResult vanilla = ingredientRuleService.evaluate("sugar, vanilla extract");
+        assertEquals(ProductStatus.HALAL, vanilla.status());
+        assertTrue(vanilla.disclaimers().get(0).contains("trace alcohol"));
+
+        // same note from two vanilla rules shows once
+        assertEquals(1, ingredientRuleService.evaluate("vanilla extract, vanilla flavor").disclaimers().size());
+    }
+
     private void assertHalalUnflagged(String ingredients) {
         IngredientRuleService.VerdictResult result = ingredientRuleService.evaluate(ingredients);
         assertEquals(ProductStatus.HALAL, result.status(), ingredients);
