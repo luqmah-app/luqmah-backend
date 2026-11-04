@@ -29,6 +29,10 @@ public class IngredientRule {
     @Column(columnDefinition = "TEXT")
     private String reason;
 
+    // shown with the verdict when this ingredient is present, e.g. a madhhab difference
+    @Column(columnDefinition = "TEXT")
+    private String disclaimer;
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "ingredient_rule_aliases", joinColumns = @JoinColumn(name = "rule_id"))
     @Column(name = "alias")

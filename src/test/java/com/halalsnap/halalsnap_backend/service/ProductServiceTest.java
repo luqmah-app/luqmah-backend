@@ -24,9 +24,9 @@ class ProductServiceTest {
 
     private static final String INGREDIENTS = "sugar, gelatin";
     private static final IngredientRuleService.VerdictResult DOUBTFUL =
-            new IngredientRuleService.VerdictResult(ProductStatus.DOUBTFUL, List.of("Gelatin"), "Contains gelatin");
+            new IngredientRuleService.VerdictResult(ProductStatus.DOUBTFUL, List.of("Gelatin"), "Contains gelatin", List.of());
     private static final IngredientRuleService.VerdictResult HALAL =
-            new IngredientRuleService.VerdictResult(ProductStatus.HALAL, List.of(), "No flagged ingredients");
+            new IngredientRuleService.VerdictResult(ProductStatus.HALAL, List.of(), "No flagged ingredients", List.of());
 
     private ProductRepository productRepository;
     private ManufacturerEmailRepository emailRepository;

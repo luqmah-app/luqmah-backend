@@ -99,6 +99,7 @@ public class ProductService {
         saved.setStatus(verdict.status());
         saved.setVerdictReason(verdict.reason());
         saved.setFlaggedIngredients(verdict.flaggedIngredients());
+        saved.setDisclaimers(verdict.disclaimers());
 
         boolean manualContact = false;
 

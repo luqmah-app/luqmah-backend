@@ -407,6 +407,54 @@ class IntegrationTests {
         assertEquals(ProductStatus.HALAL, ingredientRuleService.evaluate("sugar, tartaric acid").status());
     }
 
+    @Test
+    void sakibRulings_clearedIngredientsDontFlagAndHideBroadRules() {
+        ingredientRuleService.loadRules();
+
+        // cleared specific rule still hides the broad rule in the same item
+        assertHalalUnflagged("sugar, soy lecithin (emulsifier)");
+        assertHalalUnflagged("vanilla flavor");
+        assertHalalUnflagged("yeast, flour");
+        assertHalalUnflagged("bone char");
+
+        // confirmed microbial/vegetable enzymes are cleared, unconfirmed ones are not
+        assertHalalUnflagged("microbial rennet");
+        assertHalalUnflagged("rennet (microbial)");
+        assertHalalUnflagged("animal-free microbial rennet");
+        assertHalalUnflagged("enzymes (microbial)");
+        assertEquals(ProductStatus.DOUBTFUL, ingredientRuleService.evaluate("rennet").status());
+        assertEquals(ProductStatus.DOUBTFUL, ingredientRuleService.evaluate("enzymes").status());
+        assertEquals(ProductStatus.DOUBTFUL, ingredientRuleService.evaluate("emulsifier").status());
+
+        // "natural" keeps the Natural Flavors rule, so this stays doubtful
+        assertEquals(ProductStatus.DOUBTFUL, ingredientRuleService.evaluate("natural vanilla flavor").status());
+    }
+
+    @Test
+    void shellfish_isHalalWithHanafiDisclaimer() {
+        ingredientRuleService.loadRules();
+
+        IngredientRuleService.VerdictResult shrimp = ingredientRuleService.evaluate("shrimp, salt");
+        assertEquals(ProductStatus.HALAL, shrimp.status());
+        assertTrue(shrimp.flaggedIngredients().isEmpty());
+        assertEquals(1, shrimp.disclaimers().size());
+        assertTrue(shrimp.disclaimers().get(0).contains("Hanafi"));
+
+        // the disclaimer rides along with other verdicts too
+        IngredientRuleService.VerdictResult mixed = ingredientRuleService.evaluate("crab, gelatin");
+        assertEquals(ProductStatus.DOUBTFUL, mixed.status());
+        assertEquals(List.of("Gelatin"), mixed.flaggedIngredients());
+        assertEquals(1, mixed.disclaimers().size());
+
+        assertTrue(ingredientRuleService.evaluate("sugar, salt").disclaimers().isEmpty());
+    }
+
+    private void assertHalalUnflagged(String ingredients) {
+        IngredientRuleService.VerdictResult result = ingredientRuleService.evaluate(ingredients);
+        assertEquals(ProductStatus.HALAL, result.status(), ingredients);
+        assertTrue(result.flaggedIngredients().isEmpty(), ingredients + " flagged " + result.flaggedIngredients());
+    }
+
     // ---- No-reply alert ----
 
     private void saveOutgoing(Product product, LocalDateTime sentAt) {

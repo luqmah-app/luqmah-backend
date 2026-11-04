@@ -79,6 +79,7 @@ public class IngredientRuleService {
      * Evaluate a product's raw ingredient text.
      * Correctness-first: HARAM > DOUBTFUL > HALAL. Anything not matched is halal.
      * Matching per ingredient piece: exact, then per-word (whole word or prefix len>=5).
+     * HALAL rules are cleared ingredients: never flagged, but they can carry a disclaimer.
      */
     public VerdictResult evaluate(String ingredientsText) {
         List<IngredientRule> matched = matchRules(ingredientsText);
@@ -86,20 +87,28 @@ public class IngredientRuleService {
         ProductStatus status = ProductStatus.HALAL;
         List<String> flagged = new ArrayList<>();
         List<String> reasons = new ArrayList<>();
+        List<String> disclaimers = new ArrayList<>();
 
         for (IngredientRule rule : matched) {
+            if (rule.getDisclaimer() != null && !rule.getDisclaimer().isBlank()
+                    && !disclaimers.contains(rule.getDisclaimer())) {
+                disclaimers.add(rule.getDisclaimer());
+            }
+            if (rule.getStatus() != ProductStatus.HARAM && rule.getStatus() != ProductStatus.DOUBTFUL) {
+                continue;
+            }
             flagged.add(rule.getIngredient());
             if (rule.getReason() != null) {
                 reasons.add(rule.getIngredient() + ": " + rule.getReason());
             }
             if (rule.getStatus() == ProductStatus.HARAM) {
                 status = ProductStatus.HARAM;
-            } else if (rule.getStatus() == ProductStatus.DOUBTFUL && status != ProductStatus.HARAM) {
+            } else if (status != ProductStatus.HARAM) {
                 status = ProductStatus.DOUBTFUL;
             }
         }
 
-        return new VerdictResult(status, flagged, String.join("; ", reasons));
+        return new VerdictResult(status, flagged, String.join("; ", reasons), disclaimers);
     }
 
     private List<IngredientRule> matchRules(String ingredientsText) {
@@ -122,19 +131,38 @@ public class IngredientRuleService {
 
             // 2. per-word matching against every key, collected for this piece only
             String[] words = key.split(" ");
-            List<IngredientRule> pieceMatches = new ArrayList<>();
+            List<KeyEntry> pieceHits = new ArrayList<>();
             for (KeyEntry entry : keyEntries) {
-                if (pieceMatches.contains(entry.rule())) continue;
+                if (pieceHits.stream().anyMatch(hit -> hit.rule() == entry.rule())) continue;
                 if (wordMatches(words, entry.key())) {
-                    pieceMatches.add(entry.rule());
+                    pieceHits.add(entry);
                 }
             }
 
+            List<IngredientRule> pieceMatches = dropOverriddenByCleared(pieceHits);
             for (IngredientRule rule : dropRedundantGenerics(pieceMatches, words)) {
                 if (!matched.contains(rule)) matched.add(rule);
             }
         }
         return matched;
+    }
+
+    /**
+     * A cleared (HALAL) key that contains a DOUBTFUL key wins over it in the same piece:
+     * "rennet microbial" is Microbial Enzymes, not Rennet. Never overrides HARAM.
+     */
+    private List<IngredientRule> dropOverriddenByCleared(List<KeyEntry> pieceHits) {
+        List<IngredientRule> kept = new ArrayList<>();
+        for (KeyEntry hit : pieceHits) {
+            boolean overridden = hit.rule().getStatus() == ProductStatus.DOUBTFUL
+                    && pieceHits.stream().anyMatch(other -> other.rule().getStatus() == ProductStatus.HALAL
+                    && !other.key().equals(hit.key())
+                    && (" " + other.key() + " ").contains(" " + hit.key() + " "));
+            if (!overridden) {
+                kept.add(hit.rule());
+            }
+        }
+        return kept;
     }
 
     /**
@@ -201,5 +229,6 @@ public class IngredientRuleService {
 
     private record KeyEntry(String key, IngredientRule rule) {}
 
-    public record VerdictResult(ProductStatus status, List<String> flaggedIngredients, String reason) {}
+    public record VerdictResult(ProductStatus status, List<String> flaggedIngredients, String reason,
+                                List<String> disclaimers) {}
 }

@@ -28,6 +28,24 @@ Why things are the way they are. Newest decisions at the top of each section.
   same rules and suggests HALAL only when every flagged ingredient is cleared. Uncertified bovine
   is suggested as DOUBTFUL and flagged for the reviewer, who decides the final verdict (Adham).
   Kosher certification does not count as halal (Adham).
+- **Ingredient follow-ups (scholar ruling, Sakib, 2026-11-04).** The paper's "mawquf" is
+  theoretical; apply it only when there is a specific reason to doubt the source.
+  - Seafood (crab, lobster, shrimp, oysters, calamari, other non-fish seafood): HALAL, with a
+    disclaimer that this is the general ruling and Hanafis hold a differing position, so Hanafi
+    followers should take extra caution.
+  - Bone char: HALAL (primarily from cattle). HARAM only if the manufacturer confirms swine bones.
+  - Lecithin, vanillin, vanilla extract, antioxidants: HALAL unless there is a specific reason to
+    question the source.
+  - Plain commercial baker's yeast: HALAL. The enzyme concern doesn't flag all yeast.
+  - Enzymes, rennet, lipase, pepsin: DOUBTFUL unless confirmed plant/vegetable or microbial.
+  - Madhhab: no user selection (confusing; many don't know their madhhab's ruling). Where something
+    is impermissible for a specific madhhab, add a disclaimer.
+- **Cleared (HALAL) rules and disclaimers.** The rules table can hold HALAL rules: they never flag
+  or raise the verdict, but still hide broad rules (Emulsifiers, Natural Flavors...) on the same
+  label item, so "soy lecithin (emulsifier)" is HALAL. A cleared key that contains a DOUBTFUL key
+  beats it ("animal-free microbial rennet" is not Rennet); never beats HARAM. Any rule can carry a
+  `disclaimer`; products return `disclaimers` (list) next to the verdict. Shellfish uses this for
+  the Hanafi note. "natural vanilla flavor" stays DOUBTFUL because "natural" keeps Natural Flavors.
 - **No strictness levels (scholar ruling).** Keep the DOUBTFUL and HARAM labels and let the
   consumer decide. Guidance: in principle avoid DOUBTFUL like HARAM, but consuming DOUBTFUL is not
   called sinful.
@@ -103,4 +121,6 @@ Why things are the way they are. Newest decisions at the top of each section.
 - `/search` and `/history` return a paginated object (`content`, `totalElements`, ...), not a
   bare array.
 - Product responses include `reVerifying` (show a "re-checking" label when true).
+- Product responses include `disclaimers` (list of strings, may be empty or null on old products);
+  show them under the verdict.
 - Push data includes `productId` so a tap opens the product.

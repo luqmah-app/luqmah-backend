@@ -36,6 +36,12 @@ public class Product {
     @Column(name = "ingredient")
     private List<String> flaggedIngredients;
 
+    // notes from matched rules, e.g. the Hanafi note on shellfish; shown with the verdict
+    @ElementCollection(fetch = FetchType.EAGER)
+    @CollectionTable(name = "product_disclaimers", joinColumns = @JoinColumn(name = "product_id"))
+    @Column(name = "disclaimer", columnDefinition = "TEXT")
+    private List<String> disclaimers;
+
     @Enumerated(EnumType.STRING)
     private DataSource dataSource;
 

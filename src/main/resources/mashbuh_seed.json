@@ -71,10 +71,10 @@
   },
   {
     "ingredient": "Bone Char",
-    "status": "DOUBTFUL",
+    "status": "HALAL",
     "category": "slaughter-dependent",
-    "condition": "depends on bone source and process",
-    "reason": "Charcoal from carbonized animal bones",
+    "condition": "",
+    "reason": "Primarily from cattle; haram only if confirmed from swine bones",
     "aliases": [
       "bone charcoal",
       "natural carbon",
@@ -189,10 +189,10 @@
   },
   {
     "ingredient": "Lecithin",
-    "status": "DOUBTFUL",
+    "status": "HALAL",
     "category": "source-uncertain",
-    "condition": "soy/egg common; verify source",
-    "reason": "Emulsifier; sources mainly soybean and egg yolk",
+    "condition": "",
+    "reason": "Generally halal; doubt only with a specific reason to question the source",
     "aliases": [
       "lecithins",
       "e322",
@@ -313,8 +313,7 @@
     "reason": "Enzyme; may be animal or microbial",
     "aliases": [
       "rennin",
-      "animal rennet",
-      "microbial rennet"
+      "animal rennet"
     ]
   },
   {
@@ -408,10 +407,10 @@
   },
   {
     "ingredient": "Vanilla",
-    "status": "DOUBTFUL",
+    "status": "HALAL",
     "category": "alcohol",
-    "condition": "synthetic ok; extract may use alcohol",
-    "reason": "Flavoring agent",
+    "condition": "",
+    "reason": "Generally halal; mostly synthetic alcohol sources",
     "aliases": [
       "vanilla flavor",
       "vanilla flavour"
@@ -419,10 +418,10 @@
   },
   {
     "ingredient": "Vanilla Extract",
-    "status": "DOUBTFUL",
+    "status": "HALAL",
     "category": "alcohol",
-    "condition": "synthetic vanillin ok; extract may use alcohol",
-    "reason": "Natural extract may be made with rum/brandy",
+    "condition": "",
+    "reason": "Generally halal; mostly synthetic alcohol sources",
     "aliases": [
       "natural vanilla extract",
       "vanilla essence",
@@ -431,10 +430,10 @@
   },
   {
     "ingredient": "Vanillin",
-    "status": "DOUBTFUL",
+    "status": "HALAL",
     "category": "alcohol",
-    "condition": "synthetic is fine; verify not alcohol-carried",
-    "reason": "Vanilla flavoring agent",
+    "condition": "",
+    "reason": "Generally halal; mostly synthetic alcohol sources",
     "aliases": [
       "ethyl vanillin",
       "vanillin flavor",
@@ -483,14 +482,60 @@
   },
   {
     "ingredient": "Yeast",
-    "status": "DOUBTFUL",
+    "status": "HALAL",
     "category": "fermentation",
-    "condition": "doubtful when enzymes are used",
-    "reason": "Fermenting agent",
+    "condition": "",
+    "reason": "Plain commercial baker's yeast is permissible",
     "aliases": [
       "bakers yeast",
       "baker's yeast",
       "yeast extract"
+    ]
+  },
+  {
+    "ingredient": "Microbial Enzymes",
+    "status": "HALAL",
+    "category": "enzyme",
+    "condition": "",
+    "reason": "Confirmed plant/vegetable or microbial source",
+    "aliases": [
+      "microbial enzyme",
+      "enzymes microbial",
+      "enzyme microbial",
+      "vegetable enzymes",
+      "vegetable enzyme",
+      "plant enzymes",
+      "plant enzyme",
+      "microbial rennet",
+      "rennet microbial",
+      "vegetable rennet",
+      "rennet vegetable",
+      "microbial lipase",
+      "lipase microbial"
+    ]
+  },
+  {
+    "ingredient": "Shellfish",
+    "status": "HALAL",
+    "category": "seafood",
+    "condition": "",
+    "reason": "Non-fish seafood; general ruling is halal",
+    "disclaimer": "This is the general ruling. Hanafis hold a differing position on non-fish seafood, so followers of the Hanafi madhhab should take extra caution.",
+    "aliases": [
+      "crab",
+      "lobster",
+      "shrimp",
+      "prawn",
+      "oyster",
+      "calamari",
+      "squid",
+      "clam",
+      "clams",
+      "mussel",
+      "scallop",
+      "octopus",
+      "crawfish",
+      "crayfish"
     ]
   }
 ]

@@ -47,8 +47,8 @@ verdict from manufacturer replies -> ADMIN or SCHOLAR approves it.
 - Every new table needs RLS enabled in Supabase.
 - `DataSeeder` only seeds `ingredient_rules` when the table is empty. Rule changes need SQL on
   the live DB AND the same change in `src/main/resources/mashbuh_seed.json`.
-- Deleting products: delete child rows first (product_flagged_ingredients, scan_history,
-  waitlist, verdict_history, manufacturer_emails).
+- Deleting products: delete child rows first (product_flagged_ingredients, product_disclaimers,
+  scan_history, waitlist, verdict_history, manufacturer_emails).
 - Render is behind Cloudflare: real client IP comes from X-Forwarded-For.
 
 ## Env var names (values live in Render / IntelliJ, never in the repo)

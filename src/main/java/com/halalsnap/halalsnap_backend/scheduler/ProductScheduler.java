@@ -60,6 +60,7 @@ public class ProductScheduler {
 
             IngredientRuleService.VerdictResult verdict =
                     ingredientRuleService.evaluate(product.getIngredients());
+            product.setDisclaimers(verdict.disclaimers());
 
             if (verdict.status() == ProductStatus.DOUBTFUL) {
                 product.setReVerifying(true);

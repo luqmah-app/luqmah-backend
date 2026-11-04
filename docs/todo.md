@@ -5,18 +5,14 @@ Update this file when an item is done, decided, or blocked.
 ## Waiting on Adham
 - Set OUTREACH_AUTO_SEND=true on Render when ready for real outreach emails (manual-contact first
   sends and 3-month re-asks stay off until then)
-- Disclaimers: decide how they work (where the text lives, how the app shows it) and the wording
-  for trace alcohol and shellac
+- Enable RLS on the new `product_disclaimers` table once the deploy creates it
+- Disclaimer wording for trace alcohol and shellac, if wanted (the disclaimer field exists now)
 
 ## Blocked on Idris (mobile)
 - Push notifications: waiting on his Firebase answer and app-side token registration, then set
   FIREBASE_SERVICE_ACCOUNT_JSON on Render
 - App text explaining DOUBTFUL: avoid in principle, like HARAM, but not sinful
-
-## Blocked on the scholar (Sakib)
-- Seafood: which ingredients get the disclaimer, and what verdict?
-- PDF contradictions: Bone Char (rules DOUBTFUL, PDF halal), Lecithin/Vanillin/Antioxidants (halal in
-  Table A, mawquf in Table D), Yeast (all yeast DOUBTFUL flags most bread)
+- Show `disclaimers` under the verdict (new field on product responses)
 
 ## At the very end
 - Re-evaluate email scoring with real data: run Hunter for ~20 big US food companies, check picks
