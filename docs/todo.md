@@ -5,7 +5,6 @@ Update this file when an item is done, decided, or blocked.
 ## Waiting on Adham
 - Set OUTREACH_AUTO_SEND=true on Render when ready for real outreach emails (manual-contact first
   sends and 3-month re-asks stay off until then)
-- Enable RLS on the new `product_disclaimers` table once the deploy creates it
 - Disclaimer wording for trace alcohol and shellac, if wanted (the disclaimer field exists now)
 
 ## Blocked on Idris (mobile)
