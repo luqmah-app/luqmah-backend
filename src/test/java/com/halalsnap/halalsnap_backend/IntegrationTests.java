@@ -8,6 +8,7 @@ import com.halalsnap.halalsnap_backend.model.ProductStatus;
 import com.halalsnap.halalsnap_backend.model.ReviewStatus;
 import com.halalsnap.halalsnap_backend.model.UserRole;
 import com.halalsnap.halalsnap_backend.model.VerdictHistory;
+import com.halalsnap.halalsnap_backend.model.Waitlist;
 import com.halalsnap.halalsnap_backend.repository.AppUserRepository;
 import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
@@ -460,6 +461,46 @@ class IntegrationTests {
         IngredientRuleService.VerdictResult result = ingredientRuleService.evaluate(ingredients);
         assertEquals(ProductStatus.HALAL, result.status(), ingredients);
         assertTrue(result.flaggedIngredients().isEmpty(), ingredients + " flagged " + result.flaggedIngredients());
+    }
+
+    // ---- Nightly re-check ----
+
+    @Test
+    void nightlyRecheck_verdictFlip_notifiesWaitlistAndLogsHistory() {
+        ingredientRuleService.loadRules();
+        Product bread = saveProduct("961", ProductStatus.DOUBTFUL);
+        bread.setIngredients("flour, yeast, salt"); // yeast is cleared now
+        bread.setExpiresAt(LocalDateTime.now().minusDays(1));
+        productRepository.save(bread);
+
+        Waitlist entry = new Waitlist();
+        entry.setProduct(bread);
+        entry.setUser(appUserRepository.findByEmail(USER_EMAIL).orElseThrow());
+        waitlistRepository.save(entry);
+
+        productScheduler.checkExpiredProducts();
+
+        Product after = productRepository.findById(bread.getId()).orElseThrow();
+        assertEquals(ProductStatus.HALAL, after.getStatus());
+        verify(emailService).sendEmail(eq(USER_EMAIL), contains("Test Product 961"), contains("HALAL"));
+        assertTrue(waitlistRepository.findAllByProduct(after).isEmpty());
+        List<VerdictHistory> history = verdictHistoryRepository.findByProductOrderByChangedAtDesc(after);
+        assertEquals(1, history.size());
+        assertEquals(ProductStatus.DOUBTFUL, history.get(0).getPreviousStatus());
+    }
+
+    @Test
+    void nightlyRecheck_noChange_noNotificationOrHistory() {
+        ingredientRuleService.loadRules();
+        Product candy = saveProduct("962", ProductStatus.DOUBTFUL);
+        candy.setIngredients("sugar, gelatin");
+        candy.setExpiresAt(LocalDateTime.now().minusDays(1));
+        productRepository.save(candy);
+
+        productScheduler.checkExpiredProducts();
+
+        verify(emailService, never()).sendEmail(anyString(), anyString(), anyString());
+        assertTrue(verdictHistoryRepository.findByProductOrderByChangedAtDesc(candy).isEmpty());
     }
 
     // ---- No-reply alert ----

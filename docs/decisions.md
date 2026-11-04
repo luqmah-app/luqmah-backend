@@ -112,8 +112,9 @@ Why things are the way they are. Newest decisions at the top of each section.
   The first admin is set via SQL; after that, use the role-promotion endpoint.
 
 ## Notifications
-- **Waitlist users get email and push** when a verdict changes, from an admin override or an
-  approved manufacturer reply.
+- **Waitlist users get email and push** when a verdict changes, from an admin override, an
+  approved manufacturer reply, or the nightly re-check against the rules table (which also writes
+  verdict history with no user).
 - **Admin no-reply alerts go to admin@luqmah.app** (ADMIN_ALERT_EMAIL), not the Resend inbound
   address.
 
