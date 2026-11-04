@@ -447,6 +447,13 @@ class IntegrationTests {
         assertEquals(1, mixed.disclaimers().size());
 
         assertTrue(ingredientRuleService.evaluate("sugar, salt").disclaimers().isEmpty());
+
+        // imitation crab is fish: no Hanafi note, even with its own ingredients in brackets
+        assertTrue(ingredientRuleService.evaluate("imitation crab").disclaimers().isEmpty());
+        assertTrue(ingredientRuleService.evaluate("rice, imitation crab (pollock, starch), nori").disclaimers().isEmpty());
+        assertTrue(ingredientRuleService.evaluate("crab sticks").disclaimers().isEmpty());
+        // real crab elsewhere in the list still gets the note
+        assertEquals(1, ingredientRuleService.evaluate("imitation crab, crab extract").disclaimers().size());
     }
 
     private void assertHalalUnflagged(String ingredients) {

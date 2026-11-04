@@ -148,13 +148,14 @@ public class IngredientRuleService {
     }
 
     /**
-     * A cleared (HALAL) key that contains a DOUBTFUL key wins over it in the same piece:
-     * "rennet microbial" is Microbial Enzymes, not Rennet. Never overrides HARAM.
+     * A cleared (HALAL) key that contains another rule's key wins over it in the same piece:
+     * "rennet microbial" is Microbial Enzymes, not Rennet; "imitation crab" is not Shellfish.
+     * Never overrides HARAM.
      */
     private List<IngredientRule> dropOverriddenByCleared(List<KeyEntry> pieceHits) {
         List<IngredientRule> kept = new ArrayList<>();
         for (KeyEntry hit : pieceHits) {
-            boolean overridden = hit.rule().getStatus() == ProductStatus.DOUBTFUL
+            boolean overridden = hit.rule().getStatus() != ProductStatus.HARAM
                     && pieceHits.stream().anyMatch(other -> other.rule().getStatus() == ProductStatus.HALAL
                     && !other.key().equals(hit.key())
                     && (" " + other.key() + " ").contains(" " + hit.key() + " "));

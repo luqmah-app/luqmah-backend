@@ -515,6 +515,20 @@
     ]
   },
   {
+    "ingredient": "Imitation Crab",
+    "status": "HALAL",
+    "category": "seafood",
+    "condition": "",
+    "reason": "Surimi made from fish, not shellfish",
+    "aliases": [
+      "imitation crab meat",
+      "imitation crabmeat",
+      "crab stick",
+      "crab sticks",
+      "surimi"
+    ]
+  },
+  {
     "ingredient": "Shellfish",
     "status": "HALAL",
     "category": "seafood",
