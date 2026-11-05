@@ -53,6 +53,7 @@ public class ProductScheduler {
      * Re-check expired products against the current rules table (free, no AI).
      * - Resolves to HALAL/HARAM  -> update verdict, extend expiry, clear re-verifying.
      * - Comes back DOUBTFUL      -> keep the last-known verdict, flag as re-verifying, extend expiry.
+     *                              If it was already DOUBTFUL, refresh the flagged list and reason.
      * A changed verdict is recorded in verdict history and the waitlist is notified.
      * Nothing is ever reset to UNKNOWN.
      */
@@ -75,6 +76,11 @@ public class ProductScheduler {
             ProductStatus oldStatus = product.getStatus();
 
             if (verdict.status() == ProductStatus.DOUBTFUL) {
+                // still doubtful by the rules: refresh why, unless a reviewer set the verdict
+                if (oldStatus == ProductStatus.DOUBTFUL) {
+                    product.setVerdictReason(verdict.reason());
+                    product.setFlaggedIngredients(verdict.flaggedIngredients());
+                }
                 product.setReVerifying(true);
                 log.info("Re-verifying (still doubtful): {}", product.getName());
             } else {

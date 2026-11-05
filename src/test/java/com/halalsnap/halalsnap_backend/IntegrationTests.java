@@ -770,6 +770,42 @@ class IntegrationTests {
     }
 
     @Test
+    void nightlyRecheck_stillDoubtful_refreshesFlaggedList() {
+        ingredientRuleService.loadRules();
+        // the Nutella case: lecithin and vanillin were doubtful under the old rules
+        Product p = saveProduct("963", ProductStatus.DOUBTFUL);
+        p.setIngredients("sugar, soy lecithin (emulsifier), vanillin, artificial flavor");
+        p.setFlaggedIngredients(new java.util.ArrayList<>(List.of("Lecithin", "Vanillin", "Artificial Flavors")));
+        p.setVerdictReason("Lecithin: old reason");
+        p.setExpiresAt(LocalDateTime.now().minusDays(1));
+        productRepository.save(p);
+
+        productScheduler.checkExpiredProducts();
+
+        Product after = productRepository.findById(p.getId()).orElseThrow();
+        assertEquals(ProductStatus.DOUBTFUL, after.getStatus());
+        assertEquals(List.of("Artificial Flavors"), after.getFlaggedIngredients());
+        assertFalse(after.getVerdictReason().contains("Lecithin"));
+    }
+
+    @Test
+    void nightlyRecheck_reviewerVerdict_keepsItsReason() {
+        ingredientRuleService.loadRules();
+        // a reviewer approved HALAL from a manufacturer reply; rules alone still say doubtful
+        Product p = saveProduct("964", ProductStatus.HALAL);
+        p.setIngredients("sugar, gelatin");
+        p.setVerdictReason("Manufacturer confirmed fish gelatin");
+        p.setExpiresAt(LocalDateTime.now().minusDays(1));
+        productRepository.save(p);
+
+        productScheduler.checkExpiredProducts();
+
+        Product after = productRepository.findById(p.getId()).orElseThrow();
+        assertEquals(ProductStatus.HALAL, after.getStatus());
+        assertEquals("Manufacturer confirmed fish gelatin", after.getVerdictReason());
+    }
+
+    @Test
     void nightlyRecheck_noChange_noNotificationOrHistory() {
         ingredientRuleService.loadRules();
         Product candy = saveProduct("962", ProductStatus.DOUBTFUL);
