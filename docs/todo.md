@@ -12,11 +12,6 @@ Update this file when an item is done, decided, or blocked.
 - App text explaining DOUBTFUL: avoid in principle, like HARAM, but not sinful
 - Show `disclaimers` under the verdict (new field on product responses)
 
-## Blocked on the scholar (Sakib)
-- Confirm the draft disclaimer wording for shellac and trace alcohol (vanilla, vanilla extract),
-  and whether the alcohol note also goes on natural flavors. Swap in his wording: SQL update on
-  the live DB + `mashbuh_seed.json`
-
 ## At the very end
 - Re-evaluate email scoring with real data: run Hunter for ~20 big US food companies, check picks
   by hand, tune the constants in `EmailScorer` (watch pending-list rejections of `info@` until then)

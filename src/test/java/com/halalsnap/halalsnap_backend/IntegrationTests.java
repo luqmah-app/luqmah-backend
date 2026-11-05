@@ -469,8 +469,12 @@ class IntegrationTests {
         assertEquals(ProductStatus.HALAL, vanilla.status());
         assertTrue(vanilla.disclaimers().get(0).contains("trace alcohol"));
 
-        // same note from two vanilla rules shows once
-        assertEquals(1, ingredientRuleService.evaluate("vanilla extract, vanilla flavor").disclaimers().size());
+        // the alcohol note is on vanilla extract only, not plain vanilla flavor
+        assertTrue(ingredientRuleService.evaluate("vanilla flavor").disclaimers().isEmpty());
+
+        IngredientRuleService.VerdictResult flavors = ingredientRuleService.evaluate("sugar, natural flavors");
+        assertEquals(ProductStatus.DOUBTFUL, flavors.status());
+        assertTrue(flavors.disclaimers().get(0).contains("trace amounts of alcohol"));
     }
 
     private void assertHalalUnflagged(String ingredients) {

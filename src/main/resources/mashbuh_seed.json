@@ -252,7 +252,8 @@
       "flavouring",
       "flavour",
       "flavor"
-    ]
+    ],
+    "disclaimer": "If alcohol is used, it is usually trace amounts of alcohol or solvents, very minuscule in the final product. Hanafis permit trace alcohol that is not from wine or dates; other madhhabs are stricter, so their followers should take extra caution."
   },
   {
     "ingredient": "Oxysterin",
@@ -415,8 +416,7 @@
     "aliases": [
       "vanilla flavor",
       "vanilla flavour"
-    ],
-    "disclaimer": "May contain trace alcohol used as a solvent, usually synthetic. Hanafis permit trace alcohol that is not from wine or dates; other madhhabs are stricter, so their followers should take extra caution."
+    ]
   },
   {
     "ingredient": "Vanilla Extract",

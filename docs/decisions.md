@@ -46,6 +46,10 @@ Why things are the way they are. Newest decisions at the top of each section.
   beats it ("animal-free microbial rennet" is not Rennet); never beats HARAM. Any rule can carry a
   `disclaimer`; products return `disclaimers` (list) next to the verdict. Shellfish uses this for
   the Hanafi note. "natural vanilla flavor" stays DOUBTFUL because "natural" keeps Natural Flavors.
+- **Disclaimers (Sakib, 2026-11-05).** Shellac: scholars and certifiers differ, advisable to avoid.
+  Vanilla Extract: trace alcohol note for non-Hanafis (not on plain vanilla flavor). Natural
+  Flavors: if alcohol is used it's usually trace amounts of alcohol or solvents, very minuscule in
+  the final product; same non-Hanafi note.
 - **No strictness levels (scholar ruling).** Keep the DOUBTFUL and HARAM labels and let the
   consumer decide. Guidance: in principle avoid DOUBTFUL like HARAM, but consuming DOUBTFUL is not
   called sinful.
