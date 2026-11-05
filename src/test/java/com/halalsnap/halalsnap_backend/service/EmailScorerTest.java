@@ -6,7 +6,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Score breakdown used below: role words (capped at 40), market (+25 / -25), domain vs company
+ * Score breakdown used below: role words (capped at 40), market (+25 only with a role word or
+ * support department / -50), domain vs company
  * (+15 / -30), .org (-30), verification (valid +10, accept_all +3), confidence / 10.
  * Emails at 50 or more are saved (OUTREACH_MIN_SCORE).
  */
@@ -19,8 +20,12 @@ class EmailScorerTest {
     }
 
     private static int score(String address, String company, String status, int confidence) {
+        return score(address, company, status, confidence, null);
+    }
+
+    private static int score(String address, String company, String status, int confidence, String department) {
         HunterService.HunterEmail email = new HunterService.HunterEmail(
-                address, "generic", confidence, null, new HunterService.Verification(status));
+                address, "generic", confidence, department, new HunterService.Verification(status));
         return EmailScorer.score(email, "US", company);
     }
 
@@ -86,19 +91,54 @@ class EmailScorerTest {
 
     @Test
     void countryJoinedToRoleWord_isForeign() {
-        // 20 - 25 + 10 + 9 + 15
-        assertEquals(29, score("infouk@kraftheinzcompany.com", "Kraft Heinz"));
+        // 20 - 50 + 10 + 9 + 15
+        assertEquals(4, score("infouk@kraftheinzcompany.com", "Kraft Heinz"));
     }
 
     @Test
     void countryInSubdomain_isForeign() {
-        assertEquals(29, score("info@uk.kraftheinzcompany.com", "Kraft Heinz"));
+        assertEquals(4, score("info@uk.kraftheinzcompany.com", "Kraft Heinz"));
     }
 
     @Test
     void countryCodeTld_stillForeign() {
         // brand.co.uk: company label is "nestle", market UK
-        assertEquals(29, score("info@nestle.co.uk", "Nestle"));
+        assertEquals(4, score("info@nestle.co.uk", "Nestle"));
+    }
+
+    // ---- cases from a real Hunter run (2026-11-05) ----
+
+    @Test
+    void unmappedCountryDomain_isForeign() {
+        // Hunter resolved Conagra to its Peru site: 20 + 15 support + 10 + 9 + 15 - 50
+        assertEquals(19, score("informes@conagra.com.pe", "Conagra", "valid", 99, "support"));
+    }
+
+    @Test
+    void genericTwoLetterDomain_isNotForeign() {
+        assertEquals(54, score("contactus@tyson.io", "Tyson"));
+    }
+
+    @Test
+    void usMarkerWithoutRoleWord_getsNoBonus() {
+        // import desk is disqualified outright
+        assertEquals(EmailScorer.DISQUALIFIED, score("import_usa@mccormick.com", "McCormick"));
+        // a non-role inbox with "usa" doesn't get the market bonus: 10 + 9 + 15
+        assertEquals(34, score("kitchens_usa@mccormick.com", "McCormick"));
+    }
+
+    @Test
+    void foreignConsumerInboxes_fallBelowCutoff() {
+        assertTrue(score("au_customerfeedback@mccormick.com", "McCormick", "valid", 95, "support") < CUTOFF);
+        assertTrue(score("contactpet-za@mars.com", "Mars", null, 95, "support") < CUTOFF);
+        assertTrue(score("info.bulgaria@ferrero.com", "Ferrero", "accept_all", 81, "support") < CUTOFF);
+        assertTrue(score("info.fi@haribo.com", "Haribo", "valid", 95, "support") < CUTOFF);
+    }
+
+    @Test
+    void usConsumerInbox_stillWins() {
+        // 20 + 15 support + 25 US + 10 + 9 + 15
+        assertEquals(94, score("info-us@haribo.com", "Haribo", "valid", 95, "support"));
     }
 
     @Test

@@ -33,7 +33,8 @@ public final class EmailScorer {
             "invoice", "billing", "account", "finance", "sales", "marketing", "promo", "contest",
             "concours", "gewinnspiel", "newsletter", "noreply", "no-reply", "donotreply",
             "webmaster", "security", "abuse", "investor", "legal", "jobs", "unsubscribe",
-            "foodservice", "publicrelations");
+            "foodservice", "publicrelations",
+            "import", "export", "supplier", "procurement", "purchasing");
 
     private static final Set<String> BAD_TOKENS = Set.of("dpo", "pr", "hr", "ir", "job");
 
@@ -66,7 +67,31 @@ public final class EmailScorer {
             Map.entry("TR", List.of("tr", "turkey", "turkiye")),
             Map.entry("SA", List.of("ksa", "saudi")),
             Map.entry("AE", List.of("ae", "uae")),
-            Map.entry("CN", List.of("cn", "china")));
+            Map.entry("CN", List.of("cn", "china")),
+            Map.entry("ZA", List.of("za", "rsa", "africa")),
+            Map.entry("FI", List.of("fi", "fin", "finland")),
+            Map.entry("AT", List.of("at", "aut", "austria")),
+            Map.entry("IE", List.of("ie", "ireland")),
+            Map.entry("NZ", List.of("nz", "zealand")),
+            Map.entry("PE", List.of("pe", "peru")),
+            Map.entry("CL", List.of("cl", "chile")),
+            Map.entry("BG", List.of("bg", "bulgaria")),
+            Map.entry("SE", List.of("se", "swe", "sweden")),
+            Map.entry("NO", List.of("norway")),
+            Map.entry("HU", List.of("hu", "hungary")),
+            Map.entry("RO", List.of("ro", "romania")),
+            Map.entry("SK", List.of("sk", "slovakia")),
+            Map.entry("HR", List.of("croatia")),
+            Map.entry("IL", List.of("il", "israel")),
+            Map.entry("SG", List.of("sg", "singapore")),
+            Map.entry("MY", List.of("malaysia")),
+            Map.entry("PH", List.of("ph", "philippines")),
+            Map.entry("ID", List.of("indonesia")),
+            Map.entry("TH", List.of("th", "thailand")),
+            Map.entry("VN", List.of("vn", "vietnam")),
+            Map.entry("KR", List.of("kr", "korea")),
+            Map.entry("TW", List.of("tw", "taiwan")),
+            Map.entry("HK", List.of("hk")));
 
     // email domain endings that point to a market
     private static final Map<String, String> TLD_MARKETS = Map.ofEntries(
@@ -77,6 +102,12 @@ public final class EmailScorer {
             Map.entry("cz", "CZ"), Map.entry("ar", "AR"), Map.entry("mx", "MX"), Map.entry("br", "BR"),
             Map.entry("au", "AU"), Map.entry("ch", "CH"), Map.entry("tr", "TR"), Map.entry("sa", "SA"),
             Map.entry("ae", "AE"), Map.entry("cn", "CN"));
+
+    // two-letter domain endings used as generic names, not as a country (tyson.io)
+    private static final Set<String> GENERIC_TLDS = Set.of("co", "io", "ai", "me", "tv");
+
+    // any other country-code domain we don't map by name, e.g. conagra.com.pe
+    private static final String OTHER_COUNTRY = "OTHER";
 
     // markets close enough that a mismatch isn't penalized
     private static final Map<String, Set<String>> NEIGHBORS = Map.of(
@@ -95,7 +126,7 @@ public final class EmailScorer {
     static final int DOMAIN_MISMATCH = -30;
     static final int ORG_DOMAIN = -30;
     static final int MARKET_MATCH = 25;
-    static final int MARKET_MISMATCH = -25;
+    static final int MARKET_MISMATCH = -50;
 
     public static int score(HunterService.HunterEmail email, String productMarket, String companyName) {
         if (email == null || email.value() == null || !email.value().contains("@")) {
@@ -137,8 +168,10 @@ public final class EmailScorer {
             joined.remove(productMarket);
             markets.addAll(joined);
 
+            // the market bonus needs a consumer/support signal, so import_usa@ doesn't pass on "usa" alone
+            boolean roleSignal = keywordScore > 0 || "support".equals(department);
             if (markets.contains(productMarket)) {
-                score += MARKET_MATCH;
+                if (roleSignal) score += MARKET_MATCH;
             } else if (!markets.isEmpty()
                     && Collections.disjoint(markets, NEIGHBORS.getOrDefault(productMarket, Set.of()))) {
                 score += MARKET_MISMATCH;
@@ -214,8 +247,13 @@ public final class EmailScorer {
             }
         }
 
-        String tldMarket = TLD_MARKETS.get(labels[labels.length - 1]);
-        if (tldMarket != null) found.add(tldMarket);
+        String tld = labels[labels.length - 1];
+        String tldMarket = TLD_MARKETS.get(tld);
+        if (tldMarket != null) {
+            found.add(tldMarket);
+        } else if (tld.length() == 2 && !GENERIC_TLDS.contains(tld)) {
+            found.add(OTHER_COUNTRY);
+        }
         return found;
     }
 

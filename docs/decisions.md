@@ -83,6 +83,17 @@ Why things are the way they are. Newest decisions at the top of each section.
   a role word (`infouk@`) get the foreign-market penalty; `contactus@` is not read as US.
   `foodservice` and `publicrelations` are disqualified. Values can be tuned; see `EmailScorerTest`.
   Hunter results already cached in `company_contacts` keep their old scores.
+- **Scoring tuned on a real Hunter run (2026-11-05, 20 US food companies).** Hunter guessed a
+  foreign, wrong or empty domain for 13 of 20 (e.g. Conagra -> conagra.com.pe), so those go to the
+  missing-contact queue. Fixes: any country-code domain except .us and generic ones (.co, .io, .ai,
+  .me, .tv) counts as foreign; more countries in the token list; foreign penalty -50 (was -25); the
+  +25 market bonus needs a consumer/support signal; import/export/supplier/procurement/purchasing
+  are disqualified. Result: Conagra Peru and McCormick import desk no longer saved; Haribo
+  info-us@, Kraft Heinz consumer.services@, General Mills contactus@, Mars info@, Ferrero
+  customer.quality@ still picked. A public-source check found none of these published; the
+  companies list web forms or phone lines instead, so Hunter picks stay guesses that a human
+  approves before sending. General Mills publishes cshelp@genmills.com (2019 policy page), which
+  Hunter can't find because it searches generalmills.com.
 - **Outreach is one email per product (Adham).** Sources can differ between products from the same
   company, so answers are never reused across products, even if a company says "all our products".
   Re-ask to catch source changes: when a product is scanned 3+ months after the last email to its

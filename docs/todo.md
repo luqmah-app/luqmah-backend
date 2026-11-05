@@ -13,8 +13,6 @@ Update this file when an item is done, decided, or blocked.
 - Show `disclaimers` under the verdict (new field on product responses)
 
 ## At the very end
-- Re-evaluate email scoring with real data: run Hunter for ~20 big US food companies, check picks
-  by hand, tune the constants in `EmailScorer` (watch pending-list rejections of `info@` until then)
 - Full end-to-end cleanup pass
 - Expand integration tests for new endpoints (including re-adding "history without token
   returns 403")
