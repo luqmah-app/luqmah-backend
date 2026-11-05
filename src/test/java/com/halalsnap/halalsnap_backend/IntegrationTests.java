@@ -13,6 +13,7 @@ import com.halalsnap.halalsnap_backend.repository.AppUserRepository;
 import com.halalsnap.halalsnap_backend.repository.DeviceTokenRepository;
 import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
+import com.halalsnap.halalsnap_backend.repository.ScanHistoryRepository;
 import com.halalsnap.halalsnap_backend.repository.VerdictHistoryRepository;
 import com.halalsnap.halalsnap_backend.repository.WaitlistRepository;
 import com.halalsnap.halalsnap_backend.scheduler.ProductScheduler;
@@ -47,8 +48,11 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppContextSetup;
 
@@ -84,6 +88,9 @@ class IntegrationTests {
     private RateLimitFilter rateLimitFilter;
 
     @Autowired
+    private ScanHistoryRepository scanHistoryRepository;
+
+    @Autowired
     private IngredientRuleService ingredientRuleService;
 
     @MockitoBean
@@ -110,6 +117,7 @@ class IntegrationTests {
         manufacturerEmailRepository.deleteAll();
         verdictHistoryRepository.deleteAll();
         waitlistRepository.deleteAll();
+        scanHistoryRepository.deleteAll();
         productRepository.deleteAll();
         deviceTokenRepository.deleteAll();
         appUserRepository.deleteAll();
@@ -497,6 +505,169 @@ class IntegrationTests {
         IngredientRuleService.VerdictResult result = ingredientRuleService.evaluate(ingredients);
         assertEquals(ProductStatus.HALAL, result.status(), ingredients);
         assertTrue(result.flaggedIngredients().isEmpty(), ingredients + " flagged " + result.flaggedIngredients());
+    }
+
+    // ---- Endpoints not covered elsewhere ----
+
+    @Test
+    void health_isPublic() throws Exception {
+        mockMvc.perform(get("/api/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ok"));
+    }
+
+    @Test
+    void history_withoutToken_returns403() throws Exception {
+        mockMvc.perform(get("/api/products/history"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void scan_existingProduct_guestNeedsDeviceId() throws Exception {
+        saveProduct("971", ProductStatus.HALAL);
+
+        mockMvc.perform(get("/api/products/scan/971"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(get("/api/products/scan/971").header("X-Device-Id", "device-971"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.barcode").value("971"));
+    }
+
+    @Test
+    void scan_signedIn_addsToHistory() throws Exception {
+        saveProduct("972", ProductStatus.HALAL);
+
+        mockMvc.perform(get("/api/products/scan/972").header("Authorization", TOKEN))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/api/products/history").header("Authorization", TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].barcode").value("972"));
+    }
+
+    @Test
+    void sync_newUser_createsAccountAsUser() throws Exception {
+        when(jwtService.extractUsername("new-token")).thenReturn("new@example.com");
+        when(jwtService.isTokenValid(eq("new-token"), anyString())).thenReturn(true);
+
+        mockMvc.perform(post("/api/auth/sync").header("Authorization", "Bearer new-token"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("new@example.com"))
+                .andExpect(jsonPath("$.role").value("USER"));
+        assertTrue(appUserRepository.findByEmail("new@example.com").isPresent());
+    }
+
+    @Test
+    void verdictOverride_scholarChangesVerdict_userCannot() throws Exception {
+        Product p = saveProduct("973", ProductStatus.DOUBTFUL);
+
+        mockMvc.perform(post("/api/verdict/override/" + p.getId()).param("newStatus", "HALAL")
+                        .header("Authorization", TOKEN))
+                .andExpect(status().isForbidden());
+
+        setRole(UserRole.SCHOLAR);
+        mockMvc.perform(post("/api/verdict/override/" + p.getId()).param("newStatus", "HALAL")
+                        .header("Authorization", TOKEN))
+                .andExpect(status().isOk());
+
+        Product after = productRepository.findById(p.getId()).orElseThrow();
+        assertEquals(ProductStatus.HALAL, after.getStatus());
+        assertEquals(1, verdictHistoryRepository.findByProductOrderByChangedAtDesc(after).size());
+    }
+
+    @Test
+    void setManufacturerEmail_canSaveAsCompanyContact() throws Exception {
+        setRole(UserRole.ADMIN);
+        Product p = saveProduct("974", ProductStatus.DOUBTFUL, "Contact Co", null);
+
+        mockMvc.perform(patch("/api/products/" + p.getId() + "/manufacturer-email")
+                        .param("email", "consumer@contactco.com").param("saveForCompany", "Contact Co")
+                        .header("Authorization", TOKEN))
+                .andExpect(status().isOk());
+
+        assertEquals("consumer@contactco.com",
+                productRepository.findById(p.getId()).orElseThrow().getManufacturerEmail());
+        mockMvc.perform(get("/api/admin/company-contacts").header("Authorization", TOKEN))
+                .andExpect(jsonPath("$[?(@.companyName == 'contact co')].source").value("MANUAL"));
+    }
+
+    @Test
+    void sendManufacturerEmail_validatesAndRecords() throws Exception {
+        setRole(UserRole.ADMIN);
+        Product noEmail = saveProduct("975", ProductStatus.DOUBTFUL);
+        Product halal = saveProduct("976", ProductStatus.HALAL, "Halal Co", "info@halalco.com");
+        Product ready = saveProduct("977", ProductStatus.DOUBTFUL, "Ready Co", "info@readyco.com");
+        when(emailService.sendEmail(eq("info@readyco.com"), anyString(), any(), any())).thenReturn(true);
+
+        mockMvc.perform(post("/api/products/" + noEmail.getId() + "/send-manufacturer-email").header("Authorization", TOKEN))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/products/" + halal.getId() + "/send-manufacturer-email").header("Authorization", TOKEN))
+                .andExpect(status().isBadRequest());
+
+        mockMvc.perform(post("/api/products/" + ready.getId() + "/send-manufacturer-email").header("Authorization", TOKEN))
+                .andExpect(status().isOk());
+        assertTrue(manufacturerEmailRepository.existsByProductAndEmailType(ready, EmailType.OUTGOING));
+
+        // second send needs resend=true
+        mockMvc.perform(post("/api/products/" + ready.getId() + "/send-manufacturer-email").header("Authorization", TOKEN))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/products/" + ready.getId() + "/send-manufacturer-email").param("resend", "true")
+                        .header("Authorization", TOKEN))
+                .andExpect(status().isOk());
+        assertEquals(1, manufacturerEmailRepository.findByProductAndEmailType(ready, EmailType.OUTGOING).size());
+    }
+
+    @Test
+    void updateRole_adminOnly() throws Exception {
+        addOtherUser();
+
+        setRole(UserRole.SCHOLAR);
+        mockMvc.perform(patch("/api/admin/users/" + OTHER_EMAIL + "/role").param("role", "SCHOLAR")
+                        .header("Authorization", TOKEN))
+                .andExpect(status().isForbidden());
+
+        setRole(UserRole.ADMIN);
+        mockMvc.perform(patch("/api/admin/users/" + OTHER_EMAIL + "/role").param("role", "SCHOLAR")
+                        .header("Authorization", TOKEN))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("SCHOLAR"));
+        assertEquals(UserRole.SCHOLAR, appUserRepository.findByEmail(OTHER_EMAIL).orElseThrow().getRole());
+    }
+
+    @Test
+    void putCompanyContact_validatesAndSavesManual() throws Exception {
+        setRole(UserRole.ADMIN);
+
+        mockMvc.perform(put("/api/admin/company-contacts").header("Authorization", TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"companyName\":\"Put Co\",\"email\":\"nope\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(put("/api/admin/company-contacts").header("Authorization", TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"companyName\":\"Put Co\",\"email\":\"consumer@putco.com\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.source").value("MANUAL"))
+                .andExpect(jsonPath("$.email").value("consumer@putco.com"));
+    }
+
+    @Test
+    void inboundWebhook_badSignatureRejected_otherEventsIgnored() throws Exception {
+        String body = "{\"type\":\"email.sent\",\"data\":{\"email_id\":\"x\"}}";
+
+        mockMvc.perform(post("/api/emails/inbound").contentType(MediaType.APPLICATION_JSON).content(body)
+                        .header("svix-id", "msg_1").header("svix-timestamp", "1700000000")
+                        .header("svix-signature", "v1,bm90LXZhbGlk"))
+                .andExpect(status().isUnauthorized());
+
+        // test profile secret is whsec_dGVzdA== ("test")
+        javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+        mac.init(new javax.crypto.spec.SecretKeySpec("test".getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"));
+        String sig = java.util.Base64.getEncoder().encodeToString(
+                mac.doFinal(("msg_1.1700000000." + body).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+
+        mockMvc.perform(post("/api/emails/inbound").contentType(MediaType.APPLICATION_JSON).content(body)
+                        .header("svix-id", "msg_1").header("svix-timestamp", "1700000000")
+                        .header("svix-signature", "v1," + sig))
+                .andExpect(status().isOk())
+                .andExpect(content().string("Event ignored (not email.received)"));
     }
 
     // ---- Push device tokens ----

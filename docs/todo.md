@@ -12,8 +12,6 @@ Update this file when an item is done, decided, or blocked.
 
 ## At the very end
 - Full end-to-end cleanup pass
-- Expand integration tests for new endpoints (including re-adding "history without token
-  returns 403")
 
 ## After backend complete, before launch
 - Admin frontend (includes the reply review queue: `/api/admin/replies/*`)
