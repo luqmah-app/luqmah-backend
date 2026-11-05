@@ -140,3 +140,6 @@ Why things are the way they are. Newest decisions at the top of each section.
 - Product responses include `disclaimers` (list of strings, may be empty or null on old products);
   show them under the verdict.
 - Push data includes `productId` so a tap opens the product.
+- Push tokens: `POST /api/notifications/register` `{"token": "..."}` after login and on token
+  refresh; `POST /api/notifications/unregister` with the same body on logout (only removes the
+  caller's own token, always returns 200).

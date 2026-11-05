@@ -45,5 +45,23 @@ public class NotificationController {
         return ResponseEntity.ok("Device token registered");
     }
 
+    /**
+     * Call on logout so this device stops getting the account's pushes. Only removes the token if
+     * it belongs to the caller; succeeds either way so the app can call it blindly.
+     */
+    @PostMapping("/unregister")
+    public ResponseEntity<String> unregister(@RequestBody RegisterTokenRequest request) {
+        if (request == null || request.token() == null || request.token().isBlank()) {
+            throw new BadRequestException("Device token is required");
+        }
+
+        String email = SecurityContextHolder.getContext().getAuthentication().getName();
+        deviceTokenRepository.findByToken(request.token().trim())
+                .filter(deviceToken -> deviceToken.getUser() != null && email.equals(deviceToken.getUser().getEmail()))
+                .ifPresent(deviceTokenRepository::delete);
+
+        return ResponseEntity.ok("Device token unregistered");
+    }
+
     public record RegisterTokenRequest(String token) {}
 }

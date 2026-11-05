@@ -10,11 +10,13 @@ import com.halalsnap.halalsnap_backend.model.UserRole;
 import com.halalsnap.halalsnap_backend.model.VerdictHistory;
 import com.halalsnap.halalsnap_backend.model.Waitlist;
 import com.halalsnap.halalsnap_backend.repository.AppUserRepository;
+import com.halalsnap.halalsnap_backend.repository.DeviceTokenRepository;
 import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
 import com.halalsnap.halalsnap_backend.repository.VerdictHistoryRepository;
 import com.halalsnap.halalsnap_backend.repository.WaitlistRepository;
 import com.halalsnap.halalsnap_backend.scheduler.ProductScheduler;
+import com.halalsnap.halalsnap_backend.security.RateLimitFilter;
 import com.halalsnap.halalsnap_backend.service.EmailService;
 import com.halalsnap.halalsnap_backend.service.IngredientRuleService;
 import com.halalsnap.halalsnap_backend.service.JwtService;
@@ -22,6 +24,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -31,9 +35,11 @@ import org.springframework.web.context.WebApplicationContext;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
@@ -72,6 +78,12 @@ class IntegrationTests {
     private ProductScheduler productScheduler;
 
     @Autowired
+    private DeviceTokenRepository deviceTokenRepository;
+
+    @Autowired
+    private RateLimitFilter rateLimitFilter;
+
+    @Autowired
     private IngredientRuleService ingredientRuleService;
 
     @MockitoBean
@@ -91,11 +103,15 @@ class IntegrationTests {
                 .apply(SecurityMockMvcConfigurers.springSecurity())
                 .build();
 
+        // every test request comes from one IP; reset the 30/min limit so the suite doesn't hit 429
+        ((Map<?, ?>) ReflectionTestUtils.getField(rateLimitFilter, "rateBuckets")).clear();
+
         // delete children before parents to respect foreign keys
         manufacturerEmailRepository.deleteAll();
         verdictHistoryRepository.deleteAll();
         waitlistRepository.deleteAll();
         productRepository.deleteAll();
+        deviceTokenRepository.deleteAll();
         appUserRepository.deleteAll();
 
         AppUser user = new AppUser();
@@ -481,6 +497,79 @@ class IntegrationTests {
         IngredientRuleService.VerdictResult result = ingredientRuleService.evaluate(ingredients);
         assertEquals(ProductStatus.HALAL, result.status(), ingredients);
         assertTrue(result.flaggedIngredients().isEmpty(), ingredients + " flagged " + result.flaggedIngredients());
+    }
+
+    // ---- Push device tokens ----
+
+    private static final String OTHER_TOKEN = "Bearer other-token";
+    private static final String OTHER_EMAIL = "other@example.com";
+
+    private void addOtherUser() {
+        AppUser other = new AppUser();
+        other.setEmail(OTHER_EMAIL);
+        other.setPassword("supabase-managed");
+        other.setRole(UserRole.USER);
+        appUserRepository.save(other);
+        when(jwtService.extractUsername("other-token")).thenReturn(OTHER_EMAIL);
+        when(jwtService.isTokenValid(eq("other-token"), anyString())).thenReturn(true);
+    }
+
+    private String tokenOwner(String fcmToken) {
+        return deviceTokenRepository.findByToken(fcmToken).map(t -> t.getUser().getEmail()).orElse(null);
+    }
+
+    @Test
+    void registerToken_savesAndMovesToNewAccount() throws Exception {
+        addOtherUser();
+
+        mockMvc.perform(post("/api/notifications/register").header("Authorization", TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"fcm-1\"}"))
+                .andExpect(status().isOk());
+        assertEquals(USER_EMAIL, tokenOwner("fcm-1"));
+
+        // same phone, different account logs in
+        mockMvc.perform(post("/api/notifications/register").header("Authorization", OTHER_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"fcm-1\"}"))
+                .andExpect(status().isOk());
+        assertEquals(OTHER_EMAIL, tokenOwner("fcm-1"));
+        assertEquals(1, deviceTokenRepository.count());
+    }
+
+    @Test
+    void registerToken_blank_returns400() throws Exception {
+        mockMvc.perform(post("/api/notifications/register").header("Authorization", TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"  \"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void registerToken_withoutLogin_isRejected() throws Exception {
+        mockMvc.perform(post("/api/notifications/register")
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"fcm-1\"}"))
+                .andExpect(status().is4xxClientError());
+        assertEquals(0, deviceTokenRepository.count());
+    }
+
+    @Test
+    void unregisterToken_removesOnlyCallersOwnToken() throws Exception {
+        addOtherUser();
+        mockMvc.perform(post("/api/notifications/register").header("Authorization", TOKEN)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"fcm-mine\"}"));
+
+        // another account can't remove it
+        mockMvc.perform(post("/api/notifications/unregister").header("Authorization", OTHER_TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"fcm-mine\"}"))
+                .andExpect(status().isOk());
+        assertEquals(USER_EMAIL, tokenOwner("fcm-mine"));
+
+        // the owner can, and calling again is fine
+        mockMvc.perform(post("/api/notifications/unregister").header("Authorization", TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"fcm-mine\"}"))
+                .andExpect(status().isOk());
+        assertNull(tokenOwner("fcm-mine"));
+        mockMvc.perform(post("/api/notifications/unregister").header("Authorization", TOKEN)
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"fcm-mine\"}"))
+                .andExpect(status().isOk());
     }
 
     // ---- Nightly re-check ----

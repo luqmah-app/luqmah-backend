@@ -7,10 +7,8 @@ Update this file when an item is done, decided, or blocked.
   sends and 3-month re-asks stay off until then)
 
 ## Blocked on Idris (mobile)
-- Push notifications: waiting on his Firebase answer and app-side token registration, then set
-  FIREBASE_SERVICE_ACCOUNT_JSON on Render
-- App text explaining DOUBTFUL: avoid in principle, like HARAM, but not sinful
-- Show `disclaimers` under the verdict (new field on product responses)
+- Firebase service account key (JSON) for the app's project, then set
+  FIREBASE_SERVICE_ACCOUNT_JSON on Render to turn push on
 
 ## At the very end
 - Full end-to-end cleanup pass
