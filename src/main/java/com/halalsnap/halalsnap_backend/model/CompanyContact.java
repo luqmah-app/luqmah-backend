@@ -20,7 +20,7 @@ public class CompanyContact {
     @Column(name = "company_name", nullable = false)
     private String companyName;
 
-    // barcode market, e.g. "FR" or "US". On a MANUAL row, null means every market.
+    // always "US" now (the app is US-only); kept so existing rows and the unique key still match
     @Column(name = "market", length = 2)
     private String market;
 

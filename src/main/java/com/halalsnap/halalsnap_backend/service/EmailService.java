@@ -81,9 +81,9 @@ public class EmailService {
         questions.append(number).append(". Is this product certified halal? If so, by which organization")
                 .append(" (for example HMS, HFSAA, HMC or HMA)?\n\n");
 
-        String companyName = (company != null && !company.isEmpty()) ? company : "team";
+        String greeting = (company != null && !company.isEmpty()) ? "Dear " + company + " team" : "Hello";
 
-        return "Dear " + companyName + " team,\n\n"
+        return greeting + ",\n\n"
                 + "We're reaching out on behalf of Luqmah, a service that helps Muslim consumers verify the halal status of food products.\n\n"
                 + "We're currently reviewing " + productName + " and would appreciate answers to the following questions:\n\n"
                 + questions

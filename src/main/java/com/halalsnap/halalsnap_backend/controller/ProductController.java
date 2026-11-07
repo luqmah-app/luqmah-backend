@@ -12,14 +12,14 @@ import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
 import com.halalsnap.halalsnap_backend.repository.ScanHistoryRepository;
 import com.halalsnap.halalsnap_backend.service.CompanyContactService;
-import com.halalsnap.halalsnap_backend.service.JwtService;
 import com.halalsnap.halalsnap_backend.service.ProductService;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -30,27 +30,32 @@ import java.util.Optional;
 @RequestMapping("/api/products")
 public class ProductController {
 
-    private static final Logger log = LoggerFactory.getLogger(ProductController.class);
-
     private final ProductService productService;
     private final ProductRepository productRepository;
     private final ManufacturerEmailRepository manufacturerEmailRepository;
     private final ScanHistoryRepository scanHistoryRepository;
     private final AppUserRepository appUserRepository;
-    private final JwtService jwtService;
     private final CompanyContactService companyContactService;
 
     public ProductController(ProductService productService, ProductRepository productRepository,
                              ManufacturerEmailRepository manufacturerEmailRepository,
                              ScanHistoryRepository scanHistoryRepository, AppUserRepository appUserRepository,
-                             JwtService jwtService, CompanyContactService companyContactService) {
+                             CompanyContactService companyContactService) {
         this.productService = productService;
         this.productRepository = productRepository;
         this.manufacturerEmailRepository = manufacturerEmailRepository;
         this.scanHistoryRepository = scanHistoryRepository;
         this.appUserRepository = appUserRepository;
-        this.jwtService = jwtService;
         this.companyContactService = companyContactService;
+    }
+
+    /** The logged-in user, or empty for guests. */
+    private Optional<AppUser> currentUser() {
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated() || auth instanceof AnonymousAuthenticationToken) {
+            return Optional.empty();
+        }
+        return appUserRepository.findByEmail(auth.getName());
     }
 
     @GetMapping("/{id}")
@@ -61,30 +66,22 @@ public class ProductController {
     }
 
     @GetMapping("/scan/{barcode}")
-    public ResponseEntity<Product> scan(@PathVariable String barcode,
-                                        @RequestHeader(value = "Authorization", required = false) String authHeader) {
+    public ResponseEntity<Product> scan(@PathVariable String barcode) {
         Product product = productService.scanProduct(barcode);
         if (product == null) {
             return ResponseEntity.notFound().build();
         }
 
-        if (authHeader != null && authHeader.startsWith("Bearer ")) {
-            try {
-                String token = authHeader.substring(7);
-                String email = jwtService.extractUsername(token);
-                Optional<AppUser> user = appUserRepository.findByEmail(email);
-
-                if (user.isPresent() && !scanHistoryRepository.existsByUserAndProduct(user.get(), product)) {
-                    ScanHistory history = new ScanHistory();
-                    history.setUser(user.get());
-                    history.setProduct(product);
-                    history.setScannedAt(LocalDateTime.now());
-                    scanHistoryRepository.save(history);
-                }
-            } catch (Exception e) {
-                log.error("Could not log scan history: {}", e.getMessage());
+        // JwtFilter already verified the token; guests have no user here
+        currentUser().ifPresent(user -> {
+            if (!scanHistoryRepository.existsByUserAndProduct(user, product)) {
+                ScanHistory history = new ScanHistory();
+                history.setUser(user);
+                history.setProduct(product);
+                history.setScannedAt(LocalDateTime.now());
+                scanHistoryRepository.save(history);
             }
-        }
+        });
 
         return ResponseEntity.ok(product);
     }
@@ -103,12 +100,9 @@ public class ProductController {
 
     @GetMapping("/history")
     public ResponseEntity<Page<Product>> getHistory(
-            @RequestHeader("Authorization") String authHeader,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        String token = authHeader.substring(7);
-        String email = jwtService.extractUsername(token);
-        AppUser user = appUserRepository.findByEmail(email)
+        AppUser user = currentUser()
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
         Pageable pageable = PageRequest.of(page, size);

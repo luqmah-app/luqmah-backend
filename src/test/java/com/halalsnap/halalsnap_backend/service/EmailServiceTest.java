@@ -26,6 +26,7 @@ class EmailServiceTest {
     void outreachEmail_noFlaggedIngredients_stillAsksSomethingUseful() {
         String body = emailService.buildManufacturerEmail("Gummy Bears", null, List.of());
 
+        assertTrue(body.startsWith("Hello,\n"), "no company name: no \"Dear team team\"");
         assertTrue(body.contains("1. Do any ingredients in this product come from animal sources"));
         assertTrue(body.contains("2. Is this product certified halal?"));
     }

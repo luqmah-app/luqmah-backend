@@ -11,8 +11,6 @@ import com.halalsnap.halalsnap_backend.repository.ProductRepository;
 import com.halalsnap.halalsnap_backend.repository.WaitlistRepository;
 import org.springframework.stereotype.Service;
 
-import java.util.Optional;
-
 @Service
 public class WaitlistService {
     private final WaitlistRepository waitlistRepository;
@@ -26,23 +24,19 @@ public class WaitlistService {
     }
 
     public void joinWaitlist(Long productId, String email) {
-        Optional<Product> product = productRepository.findById(productId);
-        Optional<AppUser> user = appUserRepository.findByEmail(email);
-        if (!product.isPresent()) {
-            throw new ResourceNotFoundException("Product not found");
-        }
-        if (!user.isPresent()) {
-            throw new ResourceNotFoundException("User not found");
-        }
-        if (!(product.get().getStatus() == ProductStatus.DOUBTFUL)) {
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
+        AppUser user = appUserRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        if (product.getStatus() != ProductStatus.DOUBTFUL) {
             throw new BadRequestException("Product is not in doubtful status");
         }
-        if (waitlistRepository.existsByProductAndUser(product.get(), user.get())) {
+        if (waitlistRepository.existsByProductAndUser(product, user)) {
             throw new BadRequestException("User already in waitlist");
         }
         Waitlist waitlist = new Waitlist();
-        waitlist.setProduct(product.get());
-        waitlist.setUser(user.get());
+        waitlist.setProduct(product);
+        waitlist.setUser(user);
         waitlistRepository.save(waitlist);
     }
 }

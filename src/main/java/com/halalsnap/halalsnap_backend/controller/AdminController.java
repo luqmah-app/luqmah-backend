@@ -94,7 +94,7 @@ public class AdminController {
 
     /**
      * Doubtful products that have a manufacturer email but no outreach sent yet,
-     * e.g. low-scoring Hunter picks waiting for review, or auto-send turned off.
+     * e.g. Hunter picks waiting for an ADMIN or SCHOLAR to send, or auto-send turned off.
      */
     @GetMapping("/outreach/pending")
     public ResponseEntity<List<PendingOutreach>> pendingOutreach() {
