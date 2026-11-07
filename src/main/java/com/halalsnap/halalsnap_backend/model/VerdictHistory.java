@@ -1,5 +1,6 @@
 package com.halalsnap.halalsnap_backend.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -29,6 +30,8 @@ public class VerdictHistory {
     @JoinColumn(name = "product_id")
     private Product product;
 
+    // Never serialized: the history endpoint is public and this would expose reviewers' emails.
+    @JsonIgnore
     @ManyToOne
     @JoinColumn(name = "changed_by_id")
     private AppUser changedBy;

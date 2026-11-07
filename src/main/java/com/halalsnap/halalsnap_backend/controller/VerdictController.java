@@ -21,9 +21,10 @@ public class VerdictController {
     @PostMapping("/override/{productId}")
     public ResponseEntity<String> overrideVerdict(
             @PathVariable Long productId,
-            @RequestParam ProductStatus newStatus) {
+            @RequestParam ProductStatus newStatus,
+            @RequestParam(required = false) String reason) {
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        verdictService.overrideVerdict(productId, newStatus, email);
+        verdictService.overrideVerdict(productId, newStatus, reason, email);
         return ResponseEntity.ok("Verdict updated successfully");
     }
 

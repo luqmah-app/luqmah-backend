@@ -360,6 +360,12 @@ class IntegrationTests {
         List<VerdictHistory> history = verdictHistoryRepository.findByProductOrderByChangedAtDesc(updated);
         assertEquals(1, history.size());
         assertEquals(USER_EMAIL, history.get(0).getChangedBy().getEmail());
+
+        // The public history endpoint must not reveal who made the change.
+        mockMvc.perform(get("/api/verdict/history/" + updated.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].newStatus").value("HALAL"))
+                .andExpect(jsonPath("$[0].changedBy").doesNotExist());
     }
 
     @Test
@@ -589,11 +595,13 @@ class IntegrationTests {
 
         setRole(UserRole.SCHOLAR);
         mockMvc.perform(post("/api/verdict/override/" + p.getId()).param("newStatus", "HALAL")
+                        .param("reason", "Gelatin confirmed bovine, zabiha certified")
                         .header("Authorization", TOKEN))
                 .andExpect(status().isOk());
 
         Product after = productRepository.findById(p.getId()).orElseThrow();
         assertEquals(ProductStatus.HALAL, after.getStatus());
+        assertEquals("Gelatin confirmed bovine, zabiha certified", after.getVerdictReason());
         assertEquals(1, verdictHistoryRepository.findByProductOrderByChangedAtDesc(after).size());
     }
 

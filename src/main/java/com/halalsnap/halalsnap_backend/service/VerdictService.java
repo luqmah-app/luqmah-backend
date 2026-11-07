@@ -37,7 +37,7 @@ public class VerdictService {
         this.pushService = pushService;
     }
 
-    public void overrideVerdict(Long productId, ProductStatus newStatus, String email) {
+    public void overrideVerdict(Long productId, ProductStatus newStatus, String reason, String email) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new ResourceNotFoundException("Product not found"));
 
@@ -47,6 +47,10 @@ public class VerdictService {
         ProductStatus oldStatus = product.getStatus();
 
         product.setStatus(newStatus);
+        // without a new reason, the old one would contradict the new verdict
+        if (reason != null && !reason.isBlank()) {
+            product.setVerdictReason(reason.trim());
+        }
         // a human decided, so it's no longer waiting on a re-check
         product.setReVerifying(false);
         productRepository.save(product);

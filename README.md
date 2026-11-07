@@ -313,15 +313,15 @@ Same body. Call on logout. Only removes the caller's own token; always returns `
 
 ### ⚖️ Verdict
 
-#### `POST /api/verdict/override/{productId}?newStatus={status}`
-Manually set a product's verdict. Clears `reVerifying`. If the verdict actually changed, writes `VerdictHistory` (with the acting user as `changedBy`) and notifies the waitlist; setting the same verdict changes nothing else.
+#### `POST /api/verdict/override/{productId}?newStatus={status}&reason={reason}`
+Manually set a product's verdict. `reason` is optional; when given, it replaces `verdictReason` so the shown reason matches the new verdict. Clears `reVerifying`. If the verdict actually changed, writes `VerdictHistory` (with the acting user as `changedBy`) and notifies the waitlist; setting the same verdict changes nothing else.
 
 **🔒 Auth:** Required (ADMIN or SCHOLAR)
 
 Possible values for `newStatus`: `HALAL`, `HARAM`, `DOUBTFUL`, `UNKNOWN`
 
 #### `GET /api/verdict/history/{productId}`
-The verdict change history for a product, most recent first. `changedBy` is the user for overrides and approved replies, and `null` for the nightly re-check.
+The verdict change history for a product, most recent first. Who made each change is stored but never returned, so reviewer emails stay private.
 
 **🔓 Auth:** Not required
 
@@ -393,7 +393,7 @@ The verdict change history for a product, most recent first. `changedBy` is the 
 | `id` | Long | Auto-generated ID |
 | `product` | Product | The product whose verdict changed |
 | `previousStatus` / `newStatus` | Enum | Status before and after |
-| `changedBy` | AppUser | The user, or `null` for the nightly re-check |
+| `changedBy` | AppUser | The user, or `null` for the nightly re-check. Not included in API responses. |
 | `changedAt` | DateTime | When the change happened |
 
 Deleting a product: delete child rows first (`product_flagged_ingredients`, `product_disclaimers`, `scan_history`, `waitlist`, `verdict_history`, `manufacturer_emails`).

@@ -11,7 +11,10 @@ Update this file when an item is done, decided, or blocked.
   FIREBASE_SERVICE_ACCOUNT_JSON on Render to turn push on
 
 ## After backend complete, before launch
-- Admin frontend (includes the reply review queue: `/api/admin/replies/*`)
+- Website: marketing + admin pages in a new `luqmah-web` repo (Next.js). Design approved
+  2026-11-07; build next.
+- In-app account deletion (Apple requires it for apps with sign-up)
+- Waitlist update emails still say "HalalSnap" in the subject
 
 ## Maybe someday
 - Boycott list (separate field, never blended into halal status)
