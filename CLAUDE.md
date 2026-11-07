@@ -42,8 +42,9 @@ verdict from manufacturer replies -> ADMIN or SCHOLAR approves it.
   test file breaks the deploy.
 
 ## Gotchas
-- `ddl-auto=update` will NOT: add a NOT NULL column to a table with rows, or update enum CHECK
-  constraints when enum values are added. Write the SQL manually in Supabase.
+- `ddl-auto=update` will NOT: add a NOT NULL column to a table with rows, update enum CHECK
+  constraints when enum values are added, or add a unique constraint to an existing column (it
+  does for a new column). Write the SQL manually in Supabase.
 - Every new table needs RLS enabled in Supabase.
 - `DataSeeder` only seeds `ingredient_rules` when the table is empty. Rule changes need SQL on
   the live DB AND the same change in `src/main/resources/mashbuh_seed.json`.
