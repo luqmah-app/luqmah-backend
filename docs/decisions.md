@@ -121,6 +121,9 @@ Why things are the way they are. Newest decisions at the top of each section.
   fallback was removed once the app sent the header. Known gap: device IDs can be spoofed. Only a
   valid login token skips the guest cap (a made-up `Authorization` header doesn't). Buckets are
   cleared every midnight, so the cap is per calendar day and memory doesn't grow forever.
+- **The AI service only answers the backend.** `/parse-reply` requires `X-Service-Key` matching
+  `AI_SERVICE_KEY` (same value on both Render services); its API docs are off. It uses
+  `claude-haiku-5-5`; the prompt's rule checks live in `eval_prompt.py` in the AI repo.
 - **API docs (Swagger) are off in production.** Turn on locally with `API_DOCS_ENABLED=true`.
 - **Bad or expired token on `/api/auth/sync` returns 401** (was 500).
 - **Only numeric product IDs are public** (`GET /api/products/{id:\d+}`). The old `{id}` rule

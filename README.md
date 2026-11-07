@@ -73,6 +73,7 @@ cd HalalSnap-Backend
 | `RESEND_WEBHOOK_SECRET` | Signing secret (`whsec_...`) for Resend's inbound webhook — verifies `POST /api/emails/inbound` really came from Resend |
 | `INBOUND_EMAIL_DOMAIN` | Domain manufacturer replies route through, e.g. `reply.luqmah.app`. Defaults to `reply.localhost`. |
 | `AI_SERVICE_URL` | Base URL of the AI service. Defaults to `http://localhost:8000`. In production: `https://luqmah-ai.onrender.com`. Only used for manufacturer replies. |
+| `AI_SERVICE_KEY` | Shared secret sent to the AI service as `X-Service-Key`. Must match the AI service's `AI_SERVICE_KEY`, or replies get no AI suggestion. |
 | `HUNTER_API_KEY` | Hunter API key for manufacturer email lookup. Unset = no lookups. |
 | `OUTREACH_MIN_SCORE` | Minimum score for a Hunter email to be saved. Defaults to `50`. |
 | `OUTREACH_AUTO_SEND` | Kill switch for automatic outreach (first sends to manual contacts, and 3-month re-asks). Defaults to `false`. |

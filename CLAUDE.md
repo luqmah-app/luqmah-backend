@@ -55,7 +55,8 @@ verdict from manufacturer replies -> ADMIN or SCHOLAR approves it.
 ## Env var names (values live in Render / IntelliJ, never in the repo)
 RESEND_API_KEY, RESEND_FROM_EMAIL, RESEND_WEBHOOK_SECRET, INBOUND_EMAIL_DOMAIN, AI_SERVICE_URL,
 HUNTER_API_KEY, FIREBASE_SERVICE_ACCOUNT_JSON, OUTREACH_AUTO_SEND, OUTREACH_MIN_SCORE,
-ADMIN_ALERT_EMAIL, API_DOCS_ENABLED (Swagger, off by default). Database and other settings: see
+ADMIN_ALERT_EMAIL, API_DOCS_ENABLED (Swagger, off by default), AI_SERVICE_KEY (shared secret with
+the AI service, same value on both). Database and other settings: see
 `src/main/resources/application.properties`.
 
 ## Docs (read when relevant)

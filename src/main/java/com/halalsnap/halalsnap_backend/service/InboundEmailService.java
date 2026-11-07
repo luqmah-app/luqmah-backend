@@ -49,6 +49,10 @@ public class InboundEmailService {
     @Value("${ai.service.url}")
     private String aiServiceUrl;
 
+    // shared secret the AI service requires; the same value is set on both Render services
+    @Value("${AI_SERVICE_KEY:}")
+    private String aiServiceKey;
+
     private final ProductRepository productRepository;
     private final ManufacturerEmailRepository manufacturerEmailRepository;
     private final ObjectMapper objectMapper = new ObjectMapper()
@@ -175,6 +179,7 @@ public class InboundEmailService {
         try {
             AiReplyResponse analysis = restClient.post()
                     .uri(aiServiceUrl + "/parse-reply")
+                    .header("X-Service-Key", aiServiceKey)
                     .body(Map.of(
                             "email_body", replyBody,
                             "product_name", product.getName() == null ? "" : product.getName(),
