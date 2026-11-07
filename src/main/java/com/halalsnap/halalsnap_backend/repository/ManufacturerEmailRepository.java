@@ -16,6 +16,9 @@ import java.util.List;
 public interface ManufacturerEmailRepository extends JpaRepository<ManufacturerEmail, Long> {
     boolean existsByProductAndEmailType(Product product, EmailType emailType);
 
+    // a reply already saved from this Resend email (webhook retries)
+    boolean existsByResendEmailId(String resendEmailId);
+
     // a reply received after a given time, so an old reply doesn't count for a newer email
     boolean existsByProductAndEmailTypeAndReceivedAtAfter(Product product, EmailType emailType, LocalDateTime after);
 

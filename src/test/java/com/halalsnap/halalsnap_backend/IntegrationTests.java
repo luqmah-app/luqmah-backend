@@ -129,7 +129,6 @@ class IntegrationTests {
         appUserRepository.save(user);
 
         when(jwtService.extractUsername("test-token")).thenReturn(USER_EMAIL);
-        when(jwtService.isTokenValid(eq("test-token"), anyString())).thenReturn(true);
         when(jwtService.isEmailVerified("test-token")).thenReturn(true);
     }
 
@@ -534,6 +533,30 @@ class IntegrationTests {
     }
 
     @Test
+    void scan_fakeAuthorizationHeader_stillCountsAsGuest() throws Exception {
+        saveProduct("979", ProductStatus.HALAL);
+
+        // junk token isn't valid, so no device id = rejected like any guest
+        mockMvc.perform(get("/api/products/scan/979").header("Authorization", "Bearer junk"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void sync_badToken_returns401() throws Exception {
+        when(jwtService.extractUsername("bad-token"))
+                .thenThrow(new org.springframework.security.authentication.BadCredentialsException("expired"));
+
+        mockMvc.perform(post("/api/auth/sync").header("Authorization", "Bearer bad-token"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.error").value("Invalid or expired token"));
+    }
+
+    @Test
+    void apiDocs_offByDefault() throws Exception {
+        mockMvc.perform(get("/v3/api-docs")).andExpect(status().isNotFound());
+    }
+
+    @Test
     void scan_signedIn_addsToHistory() throws Exception {
         saveProduct("972", ProductStatus.HALAL);
 
@@ -548,7 +571,6 @@ class IntegrationTests {
     @Test
     void sync_newUser_createsAccountAsUser() throws Exception {
         when(jwtService.extractUsername("new-token")).thenReturn("new@example.com");
-        when(jwtService.isTokenValid(eq("new-token"), anyString())).thenReturn(true);
 
         mockMvc.perform(post("/api/auth/sync").header("Authorization", "Bearer new-token"))
                 .andExpect(status().isOk())
@@ -573,6 +595,28 @@ class IntegrationTests {
         Product after = productRepository.findById(p.getId()).orElseThrow();
         assertEquals(ProductStatus.HALAL, after.getStatus());
         assertEquals(1, verdictHistoryRepository.findByProductOrderByChangedAtDesc(after).size());
+    }
+
+    @Test
+    void verdictOverride_sameVerdict_keepsWaitlistAndNoHistory() throws Exception {
+        setRole(UserRole.SCHOLAR);
+        Product p = saveProduct("978", ProductStatus.DOUBTFUL);
+        p.setReVerifying(true);
+        productRepository.save(p);
+        Waitlist entry = new Waitlist();
+        entry.setProduct(p);
+        entry.setUser(appUserRepository.findByEmail(USER_EMAIL).orElseThrow());
+        waitlistRepository.save(entry);
+
+        mockMvc.perform(post("/api/verdict/override/" + p.getId()).param("newStatus", "DOUBTFUL")
+                        .header("Authorization", TOKEN))
+                .andExpect(status().isOk());
+
+        Product after = productRepository.findById(p.getId()).orElseThrow();
+        assertFalse(after.isReVerifying());
+        assertEquals(1, waitlistRepository.findAllByProduct(after).size());
+        assertTrue(verdictHistoryRepository.findByProductOrderByChangedAtDesc(after).isEmpty());
+        verify(emailService, never()).sendEmail(anyString(), anyString(), anyString());
     }
 
     @Test
@@ -651,9 +695,10 @@ class IntegrationTests {
     @Test
     void inboundWebhook_badSignatureRejected_otherEventsIgnored() throws Exception {
         String body = "{\"type\":\"email.sent\",\"data\":{\"email_id\":\"x\"}}";
+        String ts = String.valueOf(System.currentTimeMillis() / 1000);
 
         mockMvc.perform(post("/api/emails/inbound").contentType(MediaType.APPLICATION_JSON).content(body)
-                        .header("svix-id", "msg_1").header("svix-timestamp", "1700000000")
+                        .header("svix-id", "msg_1").header("svix-timestamp", ts)
                         .header("svix-signature", "v1,bm90LXZhbGlk"))
                 .andExpect(status().isUnauthorized());
 
@@ -661,10 +706,10 @@ class IntegrationTests {
         javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
         mac.init(new javax.crypto.spec.SecretKeySpec("test".getBytes(java.nio.charset.StandardCharsets.UTF_8), "HmacSHA256"));
         String sig = java.util.Base64.getEncoder().encodeToString(
-                mac.doFinal(("msg_1.1700000000." + body).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+                mac.doFinal(("msg_1." + ts + "." + body).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
 
         mockMvc.perform(post("/api/emails/inbound").contentType(MediaType.APPLICATION_JSON).content(body)
-                        .header("svix-id", "msg_1").header("svix-timestamp", "1700000000")
+                        .header("svix-id", "msg_1").header("svix-timestamp", ts)
                         .header("svix-signature", "v1," + sig))
                 .andExpect(status().isOk())
                 .andExpect(content().string("Event ignored (not email.received)"));
@@ -682,7 +727,6 @@ class IntegrationTests {
         other.setRole(UserRole.USER);
         appUserRepository.save(other);
         when(jwtService.extractUsername("other-token")).thenReturn(OTHER_EMAIL);
-        when(jwtService.isTokenValid(eq("other-token"), anyString())).thenReturn(true);
     }
 
     private String tokenOwner(String fcmToken) {

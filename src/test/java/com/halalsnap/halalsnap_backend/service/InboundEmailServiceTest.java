@@ -9,8 +9,16 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 
+import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
+
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class InboundEmailServiceTest {
 
@@ -19,10 +27,16 @@ class InboundEmailServiceTest {
             "whsec_" + Base64.getEncoder().encodeToString("test-signing-secret".getBytes(StandardCharsets.UTF_8));
 
     private InboundEmailService service;
+    private ManufacturerEmailRepository emailRepository;
+
+    private static String now() {
+        return String.valueOf(System.currentTimeMillis() / 1000);
+    }
 
     @BeforeEach
     void setUp() {
-        service = new InboundEmailService(null, null);
+        emailRepository = mock(ManufacturerEmailRepository.class);
+        service = new InboundEmailService(null, emailRepository);
         ReflectionTestUtils.setField(service, "webhookSecret", WEBHOOK_SECRET);
     }
 
@@ -30,17 +44,36 @@ class InboundEmailServiceTest {
     void verifySignature_acceptsCorrectlySignedRequest() throws Exception {
         String rawBody = "{\"type\":\"email.received\"}";
         String svixId = "msg_123";
-        String svixTimestamp = "1690000000";
+        String svixTimestamp = now();
         String signature = "v1," + computeSignature(svixId, svixTimestamp, rawBody);
 
         assertDoesNotThrow(() -> service.verifySignature(rawBody, svixId, svixTimestamp, signature));
     }
 
     @Test
+    void verifySignature_rejectsCorrectlySignedButOldRequest() throws Exception {
+        String rawBody = "{\"type\":\"email.received\"}";
+        String oldTimestamp = String.valueOf(System.currentTimeMillis() / 1000 - 600);
+        String signature = "v1," + computeSignature("msg_123", oldTimestamp, rawBody);
+
+        assertThrows(SecurityException.class,
+                () -> service.verifySignature(rawBody, "msg_123", oldTimestamp, signature));
+    }
+
+    @Test
+    void processWebhook_alreadyRecordedReply_isSkippedWithoutFetching() {
+        when(emailRepository.existsByResendEmailId("email_1")).thenReturn(true);
+
+        // no Resend URL is set, so a fetch would fail; returning true proves it was skipped
+        assertTrue(service.processWebhook("{\"type\":\"email.received\",\"data\":{\"email_id\":\"email_1\"}}"));
+        verify(emailRepository, never()).save(any());
+    }
+
+    @Test
     void verifySignature_rejectsTamperedSignature() {
         String rawBody = "{\"type\":\"email.received\"}";
         String svixId = "msg_123";
-        String svixTimestamp = "1690000000";
+        String svixTimestamp = now();
         String tamperedSignature = "v1,bm90LXRoZS1yZWFsLXNpZ25hdHVyZQ==";
 
         assertThrows(SecurityException.class,
@@ -50,7 +83,7 @@ class InboundEmailServiceTest {
     @Test
     void verifySignature_rejectsSignatureComputedForADifferentBody() throws Exception {
         String svixId = "msg_123";
-        String svixTimestamp = "1690000000";
+        String svixTimestamp = now();
         String signatureForOriginalBody = "v1," + computeSignature(svixId, svixTimestamp, "{\"original\":true}");
 
         assertThrows(SecurityException.class,
@@ -60,7 +93,7 @@ class InboundEmailServiceTest {
     @Test
     void verifySignature_rejectsMissingSvixId() {
         assertThrows(SecurityException.class,
-                () -> service.verifySignature("{}", null, "1690000000", "v1,abc"));
+                () -> service.verifySignature("{}", null, now(), "v1,abc"));
     }
 
     @Test
@@ -72,7 +105,7 @@ class InboundEmailServiceTest {
     @Test
     void verifySignature_rejectsMissingSvixSignature() {
         assertThrows(SecurityException.class,
-                () -> service.verifySignature("{}", "msg_123", "1690000000", null));
+                () -> service.verifySignature("{}", "msg_123", now(), null));
     }
 
     private String computeSignature(String svixId, String svixTimestamp, String rawBody) throws Exception {

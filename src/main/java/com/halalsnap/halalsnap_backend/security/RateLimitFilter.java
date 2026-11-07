@@ -1,5 +1,6 @@
 package com.halalsnap.halalsnap_backend.security;
 
+import com.halalsnap.halalsnap_backend.service.JwtService;
 import io.github.bucket4j.Bandwidth;
 import io.github.bucket4j.Bucket;
 import io.github.bucket4j.Refill;
@@ -8,6 +9,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -25,6 +27,12 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final Map<String, Bucket> guestScanBuckets = new ConcurrentHashMap<>();
 
     private static final int GUEST_SCANS_PER_DAY = 10;
+
+    private final JwtService jwtService;
+
+    public RateLimitFilter(JwtService jwtService) {
+        this.jwtService = jwtService;
+    }
 
     private Bucket createRateBucket() {
         Bandwidth limit = Bandwidth.classic(30, Refill.greedy(30, Duration.ofMinutes(1)));
@@ -95,11 +103,31 @@ public class RateLimitFilter extends OncePerRequestFilter {
         return request.getRemoteAddr();
     }
 
-    /** A guest scan = a request to the scan endpoint with no Authorization header. */
+    /** A guest scan = a request to the scan endpoint without a valid login token. */
     private boolean isGuestScan(HttpServletRequest request) {
         String path = request.getRequestURI();
         boolean isScan = path != null && path.startsWith("/api/products/scan/");
-        boolean signedIn = request.getHeader("Authorization") != null;
-        return isScan && !signedIn;
+        return isScan && !hasValidToken(request);
+    }
+
+    // a made-up "Authorization" header must not skip the guest limit
+    private boolean hasValidToken(HttpServletRequest request) {
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            return false;
+        }
+        try {
+            return jwtService.extractUsername(authHeader.substring(7)) != null;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    // shortcut: maps are cleared daily instead of expiring per key, so the guest limit is
+    // "10 per calendar day" (server time); switch to an expiring cache if traffic grows a lot
+    @Scheduled(cron = "0 0 0 * * *")
+    public void clearBuckets() {
+        rateBuckets.clear();
+        guestScanBuckets.clear();
     }
 }

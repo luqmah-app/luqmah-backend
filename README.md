@@ -1,12 +1,14 @@
 # 🌙 Luqmah Backend
 
-Spring Boot REST API for **Luqmah** (لقمة) — a halal food ingredient scanner. Scan verdicts come from a scholar-curated ingredient rules table; AI is used only for reading manufacturer email replies.
+Spring Boot REST API for **Luqmah** (لقمة) — a halal food ingredient scanner. Scan verdicts come from a scholar-curated ingredient rules table; AI is used only to *suggest* a verdict from manufacturer email replies, which a human then reviews.
 
 > **Naming note:** The app is branded **Luqmah**. Technical identifiers (the GitHub repo `HalalSnap-Backend`, the Java package `com.halalsnap.*`, and the service/URL names) still use the original `halalsnap` name — renaming those is a separate migration and isn't required for anything to work. Where you see `halalsnap` in code, paths, or repo names, that's expected.
 
 **Production base URL:** `https://luqmah-backend.onrender.com`
 
-> ⚠️ Hosted on Render's free tier — the service spins down after inactivity, so the first request after an idle period can take 30–50 seconds to respond (a "cold start"). An UptimeRobot monitor pings `/api/health` every 5 minutes to keep it warm, but expect the occasional slow first call.
+> ⚠️ Hosted on Render — if the instance type spins down after inactivity, the first request after an idle period can take 30–50 seconds to respond (a "cold start"). An UptimeRobot monitor pings `/api/health` every 5 minutes to keep it warm.
+
+Why things are the way they are: [`docs/decisions.md`](docs/decisions.md). Current work and who it's blocked on: [`docs/todo.md`](docs/todo.md).
 
 ---
 
@@ -14,12 +16,15 @@ Spring Boot REST API for **Luqmah** (لقمة) — a halal food ingredient scann
 
 Product verdicts are decided by a **scholar-curated ingredient rules table** (`ingredient_rules`), **not** by AI.
 
-- The table holds only **haram** and **doubtful** ingredients (with aliases, categories, and reasons). It is seeded on first startup from `src/main/resources/mashbuh_seed.json`.
-- On scan, the product's ingredient text is matched against the table. **Anything not matched is treated as halal** — this is a deliberate scholarly ruling (default permissibility). Unknown ingredients are *not* sent to AI.
+- The table holds **haram** and **doubtful** ingredients, plus some **cleared (HALAL)** entries (with aliases, categories, reasons, and optional disclaimers). It is seeded on first startup from `src/main/resources/mashbuh_seed.json`.
+- On scan, the product's ingredient text is matched against the table. **Anything not matched is treated as halal** — a deliberate scholarly ruling (default permissibility). Unknown ingredients are *not* sent to AI.
 - Verdict combination is strictest-wins: any HARAM ingredient → product HARAM; else any DOUBTFUL → product DOUBTFUL; else HALAL.
+- **Cleared (HALAL) rules** never flag anything, but they stop broad rules from firing on the same label item. Example: `soy lecithin (emulsifier)` is HALAL because the cleared Lecithin rule hides the broad Emulsifiers rule.
+- **Disclaimers:** any rule can carry a note (e.g. the Hanafi note on shellfish, the trace-alcohol note on vanilla extract). Matched notes are returned on the product as `disclaimers`.
 - Matching is done in-memory (loaded once at startup) and is layered for correctness: exact match, then whole-word match, then guarded prefix match (catches plurals/variants like "lécithines" → Lecithin), with accent-stripping and a small exceptions list to avoid false positives (e.g. "maltodextrin" is not flagged as "malt").
+- Rule changes need SQL on the live DB **and** the same change in `mashbuh_seed.json` (the seeder only runs on an empty table), then a restart so the rules reload.
 
-AI (the separate `luqmah-ai` service) is used for **one thing only**: parsing manufacturer email replies (`/parse-reply`). It is **not** called during scans.
+AI (the separate `luqmah-ai` service) is used for **one thing only**: reading manufacturer email replies (`/parse-reply`). Its verdict is only a suggestion; an ADMIN or SCHOLAR approves it. It is **not** called during scans.
 
 ---
 
@@ -31,7 +36,8 @@ AI (the separate `luqmah-ai` service) is used for **one thing only**: parsing ma
 - Spring Security + Supabase JWT verification (cached JWKS, issuer + audience checks)
 - Bucket4j rate limiting (general brake + guest scan cap)
 - Resend (email — outbound sending **and** inbound receiving)
-- SLF4J logging
+- Hunter (manufacturer email lookup)
+- Firebase Admin SDK (push notifications; off until configured)
 - Deployed on Render (Docker)
 
 ---
@@ -39,12 +45,10 @@ AI (the separate `luqmah-ai` service) is used for **one thing only**: parsing ma
 ## ✅ Prerequisites
 
 - Java 17+
-- Maven
+- Maven (or the included `./mvnw`)
 - A reachable PostgreSQL instance (a Supabase project's Postgres, or your own — any Postgres works, since JWT verification only needs the Supabase project's public JWKS endpoint, not its database)
-- A Resend account with an API key
+- A Resend account with a full-access API key
 - A verified Resend sending domain (and, for the manufacturer reply loop, a Resend **receiving** domain with MX records)
-
-For local development against an isolated database instead of a shared one, run Postgres yourself (`docker run` or `podman run` with the `postgres` image) and point `SUPABASE_DB_URL` at it — the app doesn't need the database to actually be Supabase-hosted, only the JWKS URL needs to point at your real Supabase project so real frontend-issued tokens verify correctly.
 
 ---
 
@@ -64,22 +68,27 @@ cd HalalSnap-Backend
 | `SUPABASE_DB_URL` | JDBC URL for your Postgres instance, e.g. `jdbc:postgresql://localhost:5432/halalsnap` |
 | `SUPABASE_DB_USER` | Database user |
 | `SUPABASE_DB_PASSWORD` | Database password |
-| `SUPABASE_JWT_SECRET` | Currently unused by the app (JWT verification uses the JWKS URL instead) — set to any value |
-| `RESEND_API_KEY` | Your Resend API key. **Must be a full-access key**, not sending-only — the inbound reply loop fetches received email content via the Resend API, which a sending-only key cannot do. |
-| `RESEND_FROM_EMAIL` | Verified Resend sender address, e.g. `noreply@reply.luqmah.app` (must be on a domain verified in your Resend account) |
-| `RESEND_WEBHOOK_SECRET` | Signing secret (`whsec_...`) for Resend's inbound webhook, from the Resend dashboard's webhook settings — verifies `POST /api/emails/inbound` really came from Resend |
-| `AI_SERVICE_URL` | Base URL of the running AI service. Defaults to `http://localhost:8000` if unset. In production: `https://luqmah-ai.onrender.com`. Only used for manufacturer reply parsing — **not** for scans. |
-| `FRONTEND_URL` | Allowed CORS origin (also used for any generated frontend links). Defaults to `http://localhost:3000` if unset. Only relevant for browser clients — native mobile apps are not subject to CORS. |
-| `INBOUND_EMAIL_DOMAIN` | Domain manufacturer replies route through, e.g. `reply.luqmah.app` (requires a Resend receiving domain with MX records). Defaults to `reply.localhost` if unset. |
+| `RESEND_API_KEY` | Your Resend API key. **Must be a full-access key**, not sending-only — the inbound reply loop fetches received email content via the Resend API. |
+| `RESEND_FROM_EMAIL` | Verified Resend sender address, e.g. `noreply@reply.luqmah.app` |
+| `RESEND_WEBHOOK_SECRET` | Signing secret (`whsec_...`) for Resend's inbound webhook — verifies `POST /api/emails/inbound` really came from Resend |
+| `INBOUND_EMAIL_DOMAIN` | Domain manufacturer replies route through, e.g. `reply.luqmah.app`. Defaults to `reply.localhost`. |
+| `AI_SERVICE_URL` | Base URL of the AI service. Defaults to `http://localhost:8000`. In production: `https://luqmah-ai.onrender.com`. Only used for manufacturer replies. |
+| `HUNTER_API_KEY` | Hunter API key for manufacturer email lookup. Unset = no lookups. |
+| `OUTREACH_MIN_SCORE` | Minimum score for a Hunter email to be saved. Defaults to `50`. |
+| `OUTREACH_AUTO_SEND` | Kill switch for automatic outreach (first sends to manual contacts, and 3-month re-asks). Defaults to `false`. |
+| `ADMIN_ALERT_EMAIL` | Where "no manufacturer reply after 7 days" alerts go. Defaults to `admin@luqmah.app`. |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | Full Firebase service account JSON, in one variable. Unset = push notifications off. |
+| `FRONTEND_URL` | Allowed CORS origin. Defaults to `http://localhost:3000`. Only relevant for browser clients. |
+| `API_DOCS_ENABLED` | `true` turns on Swagger UI (`/swagger-ui.html`) and `/v3/api-docs`. Off by default; keep it off in production. |
 | `RESEND_API_URL` | Base URL for the Resend API. Defaults to `https://api.resend.com` — only override for local testing against a stub. |
 
-The following are set in `application.properties` (not env vars), tied to the Supabase project — update them there if you point at a different project:
+These are set in `application.properties` (not env vars), tied to the Supabase project:
 
-- `supabase.jwks.url` — the project's public JWKS endpoint, used to fetch the signing keys (cached in memory after first fetch)
-- `supabase.jwt.issuer` — the expected token issuer, e.g. `https://<project-ref>.supabase.co/auth/v1`. Verified on every token.
-- `supabase.jwt.audience` — the expected audience, normally `authenticated`. Verified on every token.
+- `supabase.jwks.url` — the project's public JWKS endpoint (keys cached in memory)
+- `supabase.jwt.issuer` — the expected token issuer, e.g. `https://<project-ref>.supabase.co/auth/v1`
+- `supabase.jwt.audience` — the expected audience, normally `authenticated`
 
-**Note on the database connection pool:** `application.properties` caps the Hikari pool at `spring.datasource.hikari.maximum-pool-size=5`. Supabase's free tier allows only 15 total connections, and during a deploy the old and new instances run simultaneously — without this cap, two instances at the default pool size exhaust the limit and the new deploy crashes on boot with `EMAXCONNSESSION`.
+**Database connection pool:** capped at `spring.datasource.hikari.maximum-pool-size=5`. Supabase's free tier allows 15 total connections, and during a deploy the old and new instances run at the same time — without this cap the new deploy can crash on boot with `EMAXCONNSESSION`.
 
 ### 3. Run the app
 
@@ -87,63 +96,66 @@ The following are set in `application.properties` (not env vars), tied to the Su
 ./mvnw spring-boot:run
 ```
 
-The app starts on **port 8080** (or `$PORT` if set). Database tables are created/updated automatically on startup (`spring.jpa.hibernate.ddl-auto=update`). On first startup, the `ingredient_rules` table is seeded from `src/main/resources/mashbuh_seed.json` (it skips seeding if the table already has rows).
+The app starts on **port 8080** (or `$PORT` if set). Tables are created/updated automatically on startup (`spring.jpa.hibernate.ddl-auto=update`). `ddl-auto` will **not** add a NOT NULL column to a table with rows, change enum CHECK constraints, or reliably add a unique constraint to an existing table — write that SQL by hand in Supabase. Every new table needs RLS enabled in Supabase.
+
+### 4. Run the tests
+
+```bash
+./mvnw test
+```
+
+Tests use H2 with the `test` profile; no real database or external service is needed.
 
 ---
 
 ## ❤️ Health Check
 
 #### `GET /api/health`
-Returns `{"status": "ok"}`. Runs a lightweight `SELECT 1` against the database on each call, so it doubles as a keep-alive for the Supabase project (Supabase's free tier pauses after ~1 week of inactivity; a regular ping here prevents that). Accepts both `GET` and `HEAD`.
+Returns `{"status": "ok"}`. Runs `SELECT 1` against the database on each call, so it doubles as a keep-alive for the Supabase project.
 
 **🔓 Auth:** Not required
-
-Used by UptimeRobot to keep both the Render service and the Supabase database warm.
 
 ---
 
 ## 🔐 Authentication
 
-Auth is handled by Supabase, not this API — there's no register/login endpoint here. The flow:
+Auth is handled by Supabase, not this API — there's no register/login endpoint here.
 
-1. The client signs up/logs in directly against Supabase (`supabase.auth.signUp` / `signInWithPassword`), getting a Supabase-issued JWT
+1. The client signs up/logs in directly against Supabase, getting a Supabase-issued JWT
 2. The client `POST`s that token to `/api/auth/sync`, which verifies it and creates (or fetches) a matching `AppUser` row — new users default to the `USER` role
-3. The client sends that same token as `Authorization: Bearer <token>` on every authenticated request; `JwtFilter` verifies it and loads the caller's real role from the `AppUser` table for authorization
+3. The client sends that same token as `Authorization: Bearer <token>` on every authenticated request; `JwtFilter` verifies it and loads the caller's role from the `AppUser` table
 
-**Token verification** checks, on every request:
-- **Signature** — verified against Supabase's JWKS. The keys are fetched once and **cached in memory** (auto-refreshing if Supabase rotates them), so there is no network call per request.
-- **Issuer** (`iss`) — must match `supabase.jwt.issuer` (confirms the token came from our Supabase project).
-- **Audience** (`aud`) — must contain `supabase.jwt.audience` (normally `authenticated`).
-- **Expiry** (`exp`) — must be in the future.
+**Token verification** checks signature (against Supabase's cached JWKS), issuer, audience, and expiry, once per request.
 
-There's currently no endpoint to promote a user to `ADMIN`/`SCHOLAR` — do it directly in the database (`UPDATE app_users SET role = 'ADMIN' WHERE email = '...'`). Role changes take effect on the next request; no new token is needed since role is looked up fresh from the database each time, not baked into the JWT.
+**Roles:** the first ADMIN is set directly in the database (`UPDATE app_users SET role = 'ADMIN' WHERE email = '...'`); after that, use `PATCH /api/admin/users/{email}/role`. Role changes take effect on the next request, since the role is read from the database each time.
 
 ---
 
 ## 🚦 Rate Limiting
 
-Two independent limits are applied by `RateLimitFilter` (in-memory buckets via Bucket4j):
+Two limits are applied by `RateLimitFilter` (in-memory Bucket4j buckets):
 
-1. **General brake** — 30 requests/minute per client, across all endpoints. Returns `429 "Too many requests - please slow down"` when exceeded.
-2. **Guest scan cap** — 10 scans/day for **unauthenticated** requests to `/api/products/scan/**`. Signed-in users (any `Authorization` header present) bypass this entirely → unlimited scans. Returns `429 "Daily scan limit reached. Sign in for unlimited scans."` when exceeded.
+1. **General brake** — 30 requests/minute per client IP, across all endpoints. Returns `429 "Too many requests - please slow down"`.
+2. **Guest scan cap** — 10 scans/day on `/api/products/scan/**` for requests **without a valid login token**. A made-up `Authorization` header still counts as a guest. Guests must send an `X-Device-Id` header (`400 "X-Device-Id header required"` otherwise); the cap is per device id. Returns `429 "Daily scan limit reached. Sign in for unlimited scans."`.
 
-The guest cap is keyed on, in order of preference:
-- the `X-Device-Id` request header (sent by the mobile app, when present), else
-- the real client IP, read from `X-Forwarded-For` (the proxy/Cloudflare sets this; `getRemoteAddr()` would only see the proxy), falling back to `getRemoteAddr()` when there's no proxy.
+The client IP comes from the first entry in `X-Forwarded-For` (Render sits behind Cloudflare), falling back to the connection address.
 
-> Buckets are in-memory, so counts reset on an app restart and aren't shared across multiple instances. Fine for a single free-tier instance; move to a shared store (e.g. Redis) at scale.
+> Buckets are in-memory and cleared every midnight (server time), so the guest cap is "10 per calendar day" and counts reset on restart. Fine for a single instance; move to a shared store at scale.
 
 ---
 
 ## ⚠️ Error Responses
 
-A global exception handler (`@RestControllerAdvice`) returns clean JSON instead of stack traces:
+A global exception handler returns clean JSON instead of stack traces:
 
-- Resource not found → `404` with `{"error": "..."}` (e.g. a missing product or user)
-- Bad request / invalid state → `400` with `{"error": "..."}` (e.g. joining a waitlist for a non-doubtful product, or an unverified email)
+- Not found → `404` with `{"error": "..."}` (a missing product/user, or an unknown path)
+- Bad request / invalid state → `400` with `{"error": "..."}`
+- Missing `Authorization` header on an endpoint that reads it → `401 {"error": "Authentication required"}`
+- Invalid or expired token on `/api/auth/sync` → `401 {"error": "Invalid or expired token"}`
+- Protected endpoint called without a valid token → `403` (from Spring Security)
 - Anything unexpected → `500` with `{"error": "An unexpected error occurred"}` (the real cause is logged, not exposed)
 
-The inbound email webhook handles its own error responses inline (`401`/`400`/`502`) and is not covered by the global handler.
+The inbound email webhook handles its own error responses (`401`/`400`/`502`).
 
 ---
 
@@ -152,32 +164,19 @@ The inbound email webhook handles its own error responses inline (`401`/`400`/`5
 ### 👤 Auth
 
 #### `POST /api/auth/sync`
-Verifies the Supabase-issued token and creates the caller's `AppUser` row if one doesn't exist yet. Call this once right after a client-side Supabase sign up/sign in.
+Verifies the Supabase-issued token and creates the caller's `AppUser` row if one doesn't exist yet. Call this once right after a client-side sign up/sign in.
 
-**🔒 Auth:** Required (a valid Supabase JWT) — this is the only `/api/auth/**` route that is public to call; it must be reachable before the user row exists.
+**🔒 Auth:** a valid Supabase JWT (the route itself is public so it works before the user row exists). Bad or expired token → `401`.
 
 **Response:**
 ```json
-{
-  "email": "user@example.com",
-  "role": "USER"
-}
+{ "email": "user@example.com", "role": "USER" }
 ```
-
----
 
 #### `GET /api/auth/me`
-Get the current user's email and role, from the `AppUser` table (not from the JWT's own claims).
+The current user's email and role, from the `AppUser` table.
 
 **🔒 Auth:** Required
-
-**Response:**
-```json
-{
-  "email": "user@example.com",
-  "role": "USER"
-}
-```
 
 Possible roles: `USER`, `ADMIN`, `SCHOLAR`
 
@@ -186,23 +185,27 @@ Possible roles: `USER`, `ADMIN`, `SCHOLAR`
 ### 🥫 Products
 
 #### `GET /api/products/scan/{barcode}`
-Scan a product by barcode. If not in the database, fetches it from Open Food Facts and evaluates its ingredients against the **ingredient rules table** (no AI). Optionally records scan history if a token is provided.
+Scan a product by barcode. If it isn't in the database, it's fetched from Open Food Facts, evaluated against the **ingredient rules table** (no AI), and saved. If it's DOUBTFUL, the backend looks up a manufacturer contact (manual contacts first, then Hunter). Records scan history when a valid token is sent.
 
-**🔓 Auth:** Optional (send token to record history). Guests are capped at 10 scans/day; signed-in users are unlimited (see **Rate Limiting**).
+If an existing product is scanned 3+ months after the last email to its manufacturer and its ingredients still match a DOUBTFUL rule, the manufacturer is asked again (only when `OUTREACH_AUTO_SEND=true`).
+
+**🔓 Auth:** Optional. Guests need `X-Device-Id` and are capped at 10 scans/day; signed-in users are unlimited.
 
 **Example:** `GET /api/products/scan/3017624010701`
 
 **Response:**
 ```json
 {
-  "id": 1,
+  "id": 36,
   "barcode": "3017624010701",
   "name": "Nutella",
   "company": "Ferrero",
   "ingredients": "Sugar, palm oil, hazelnuts...",
   "status": "DOUBTFUL",
-  "verdictReason": "Lecithin: Emulsifier; sources mainly soybean and egg yolk; Vanillin: Vanilla flavoring agent",
-  "flaggedIngredients": ["Lecithin", "Vanillin"],
+  "verdictReason": "Artificial Flavors: Synthetic flavoring; carrier or solvent not stated",
+  "flaggedIngredients": ["Artificial Flavors"],
+  "disclaimers": [],
+  "reVerifying": false,
   "dataSource": "OPEN_FOOD_FACTS",
   "manufacturerEmail": null,
   "createdAt": "2026-06-16T00:00:00",
@@ -210,150 +213,123 @@ Scan a product by barcode. If not in the database, fetches it from Open Food Fac
 }
 ```
 
-Possible statuses: `UNKNOWN` ⏳ · `HALAL` ✅ · `HARAM` ❌ · `DOUBTFUL` ❓ (a fresh scan resolves to HALAL, HARAM, or DOUBTFUL from the table; UNKNOWN is only a transient pre-evaluation state)
-
----
+- `status`: `UNKNOWN` ⏳ · `HALAL` ✅ · `HARAM` ❌ · `DOUBTFUL` ❓ (`UNKNOWN` only appears briefly before evaluation)
+- `disclaimers`: notes to show under the verdict (may be empty, or null on old products)
+- `reVerifying`: `true` while a re-check is pending — show a "re-checking" label
 
 #### `GET /api/products/{id}`
-Get a product by its database ID.
+A product by its database ID (numeric only). `404 {"error": "Product not found"}` if it doesn't exist.
 
 **🔓 Auth:** Not required
 
-**Example:** `GET /api/products/1`
-
-**Response:** Same as scan response above. Returns `404` with `{"error": "Product not found"}` if the ID doesn't exist.
-
----
-
-#### `GET /api/products/search?query={query}`
+#### `GET /api/products/search?query={query}&page=0&size=20`
 Search products by name, company, or barcode (case-insensitive).
 
 **🔓 Auth:** Not required
 
-**Example:** `GET /api/products/search?query=nutella`
+**Response:** a paginated object (`content`, `totalElements`, ...), not a bare array.
 
-**Response:** Array of product objects.
-
----
-
-#### `GET /api/products/history`
-Get the current user's scan history (products they've scanned before), most recent first.
+#### `GET /api/products/history?page=0&size=20`
+The current user's scan history, most recent first.
 
 **🔒 Auth:** Required
 
-**Response:** Array of product objects.
+**Response:** a paginated object (`content`, `totalElements`, ...).
 
----
+#### `PATCH /api/products/{productId}/manufacturer-email?email={email}&saveForCompany={company}`
+Set a product's manufacturer email. Pass `saveForCompany` (e.g. `Ferrero`) to also save it as that company's checked contact, so future products from that company use it.
 
-#### `PATCH /api/products/{productId}/manufacturer-email?email={email}`
-Set or update the manufacturer's contact email for a product.
+**🔒 Auth:** Required (ADMIN or SCHOLAR)
 
-**🔒 Auth:** Required (ADMIN or SCHOLAR role)
+#### `POST /api/products/{productId}/send-manufacturer-email?resend=false`
+Sends the templated outreach email. Each flagged ingredient gets the exact question the scholar ruling needs (e.g. gelatin source and halal certification). `Reply-To` is `product-{id}@{INBOUND_EMAIL_DOMAIN}`, so replies come back through the inbound webhook.
 
-**Example:** `PATCH /api/products/1/manufacturer-email?email=contact@ferrero.com`
+Only works if the product is DOUBTFUL and has a manufacturer email. If it was already contacted, pass `resend=true` (e.g. after fixing a bad address); that restarts the 7-day no-reply clock. If the send fails, nothing is recorded and it returns `502`.
 
-**Response:** `"Manufacturer email updated"`
-
----
-
-#### `POST /api/products/{productId}/send-manufacturer-email`
-Sends a templated outreach email to the manufacturer asking about the sources of the product's flagged ingredients. The email body is built from a fixed template (no AI) and includes the product's `flaggedIngredients`. The outgoing message sets a `Reply-To` of `product-{id}@{INBOUND_EMAIL_DOMAIN}` so that manufacturer replies route back through the inbound webhook (see **Manufacturer Reply Loop** below).
-
-Only works if the product is DOUBTFUL, has a manufacturer email set, and hasn't already been contacted. If the send fails, no record is written and the endpoint returns an error (so the "already contacted" check stays accurate).
-
-> **Status: phase 2 / not active in practice.** The full send-and-reply loop is implemented and works, but there is currently no source of manufacturer email addresses (Open Food Facts does not provide them), so `manufacturerEmail` is `null` on normal scans and no outreach fires automatically. Populating manufacturer emails (a brand→email table, manual admin entry, etc.) is a post-launch task.
-
-**🔒 Auth:** Required (ADMIN or SCHOLAR role)
-
-**Example:** `POST /api/products/1/send-manufacturer-email`
-
-**Response:** `"Manufacturer email sent"`, or an error message explaining why it couldn't be sent (e.g. `502 Email failed to send - not recorded`).
+**🔒 Auth:** Required (ADMIN or SCHOLAR)
 
 ---
 
 ### 📨 Inbound Email (Manufacturer Reply Loop)
 
 #### `POST /api/emails/inbound`
-Webhook endpoint called by **Resend** when an email is received at the inbound domain (`INBOUND_EMAIL_DOMAIN`). Not called by clients — Resend calls it automatically.
+Webhook called by **Resend** when an email arrives at `INBOUND_EMAIL_DOMAIN`. Not called by clients.
 
-This closes the manufacturer feedback loop end to end:
+1. A manufacturer replies to `product-{id}@reply.luqmah.app`
+2. Resend `POST`s an `email.received` event here
+3. The Svix signature (`svix-id`, `svix-timestamp`, `svix-signature`) is checked against `RESEND_WEBHOOK_SECRET`; requests older than 5 minutes are rejected
+4. A reply already saved from the same Resend `email_id` is skipped, so retries don't create duplicates
+5. The full email is fetched from the Resend API, and the reply is stored as an `INCOMING` `ManufacturerEmail` with review status `PENDING`
+6. The reply goes to the AI service's `/parse-reply`, which returns a **suggested** verdict and reason, stored on the reply
+7. **The product does not change.** An ADMIN or SCHOLAR approves, overrides, or rejects it in the review queue (see **Admin & Scholar**)
 
-1. A manufacturer replies to a `product-{id}@reply.luqmah.app` address (the `Reply-To` set on the outreach email)
-2. Resend receives it and `POST`s an `email.received` event to this endpoint
-3. The request's Svix signature (`svix-id`, `svix-timestamp`, `svix-signature` headers) is verified against `RESEND_WEBHOOK_SECRET`
-4. The webhook payload is metadata-only, so the service fetches the full email body from the Resend API using the `email_id`
-5. The product ID is extracted from the recipient address, and the reply is stored as an `INCOMING` `ManufacturerEmail` row
-6. The reply body is sent to the AI service's `/parse-reply`, which returns an updated verdict + reason
-7. The product's `status` and `verdictReason` are updated
-8. If the status actually changed, a `VerdictHistory` row is written (with `changedBy = null`, marking it an automated change)
+**🔓 Auth:** Not required (authenticity is the Svix signature)
 
-> This is the one place AI is still used — reading a free-text manufacturer reply. Scans do not use AI.
+**Response:** `"Reply recorded"`, or `"Event ignored (not email.received)"` for other events. `401` on a bad or old signature, `400` on a malformed payload, `502` if the Resend fetch fails. An AI failure doesn't fail the webhook; the reply is still saved for review.
 
-**🔓 Auth:** Not required (public route — authenticity is enforced via the Svix signature, not a JWT)
+---
 
-**Response:** `"Reply recorded"`, or `"Event ignored (not email.received)"` for other event types. Returns `401` on a bad signature, `400` on a malformed payload, `502` if the Resend fetch fails.
+### 🛡️ Admin & Scholar
 
-> A failure in the AI parse/verdict-update step does not fail the webhook — the incoming reply is always recorded first, so nothing is lost even if the AI service is temporarily unavailable.
+All under `/api/admin`. **ADMIN only**, except where marked **ADMIN or SCHOLAR**.
+
+| Endpoint | Who | What it does |
+|---|---|---|
+| `GET /outreach/pending` | ADMIN or SCHOLAR | DOUBTFUL products with a manufacturer email but no outreach sent yet |
+| `GET /outreach/missing-contact` | ADMIN or SCHOLAR | DOUBTFUL products with no manufacturer email, grouped by company (most products first) |
+| `GET /outreach/no-reply` | ADMIN | Products emailed with no reply since that email, oldest first |
+| `GET /replies/pending` | ADMIN or SCHOLAR | Manufacturer replies waiting for review, with the AI's suggestion |
+| `POST /replies/{replyId}/approve?status=&reason=` | ADMIN or SCHOLAR | Applies the reply. No `status` = take the AI suggestion; pass one to set a different verdict. Clears `reVerifying`; notifies the waitlist only if the verdict changed. |
+| `POST /replies/{replyId}/reject` | ADMIN or SCHOLAR | Dismisses the reply; the product keeps its verdict |
+| `GET /company-contacts` | ADMIN | All saved manufacturer contacts (manual and Hunter) |
+| `PUT /company-contacts` | ADMIN | Body `{"companyName": "...", "email": "..."}`. Saves a checked (manual) contact that beats Hunter. |
+| `PATCH /users/{email}/role?role=` | ADMIN | Sets a user's role (`USER`, `ADMIN`, `SCHOLAR`) |
 
 ---
 
 ### 🔔 Waitlist
 
 #### `POST /api/waitlist/join/{productId}`
-Join the waitlist for a DOUBTFUL product. The user will be emailed when the verdict is resolved.
+Join the waitlist for a DOUBTFUL product. The user gets an email (and a push, once push is on) when the verdict changes: from an override, an approved manufacturer reply, or the nightly re-check.
 
-**🔒 Auth:** Required — **and the user's email must be verified** (since joining commits us to emailing them). The `email_verified` claim is read from the token (checked at the top level and, as Supabase places it, inside `user_metadata`). An unverified user gets `400 {"error": "Please verify your email before joining the waitlist"}`.
+**🔒 Auth:** Required, **and the user's email must be verified** (`email_verified` in the token, top-level or in `user_metadata`).
 
-**Example:** `POST /api/waitlist/join/1`
+**Errors:** `404` product or user not found · `400` product not doubtful · `400` already on the waitlist · `400` email not verified
 
-**Response:** `"Successfully joined the waitlist"`
+---
 
-**Errors (all returned as `{"error": "..."}`):**
-- `404` Product not found
-- `404` User not found
-- `400` Product is not in doubtful status
-- `400` User already in waitlist
-- `400` Email not verified
+### 📲 Push Notifications
+
+#### `POST /api/notifications/register`
+Body `{"token": "<fcm token>"}`. Call after login and whenever the FCM token refreshes. If the same device logs into another account, the token moves to that account.
+
+#### `POST /api/notifications/unregister`
+Same body. Call on logout. Only removes the caller's own token; always returns `200`.
+
+**🔒 Auth:** Required for both. Push data includes `productId`, so a tap can open the product.
 
 ---
 
 ### ⚖️ Verdict
 
 #### `POST /api/verdict/override/{productId}?newStatus={status}`
-Manually override a product's halal verdict. Logs to `VerdictHistory` (with the acting user as `changedBy`) and emails all waitlisted users if the status changes.
+Manually set a product's verdict. Clears `reVerifying`. If the verdict actually changed, writes `VerdictHistory` (with the acting user as `changedBy`) and notifies the waitlist; setting the same verdict changes nothing else.
 
-**🔒 Auth:** Required (ADMIN or SCHOLAR role)
-
-**Example:** `POST /api/verdict/override/1?newStatus=HALAL`
+**🔒 Auth:** Required (ADMIN or SCHOLAR)
 
 Possible values for `newStatus`: `HALAL`, `HARAM`, `DOUBTFUL`, `UNKNOWN`
 
-**Response:** `"Verdict updated successfully"`
+#### `GET /api/verdict/history/{productId}`
+The verdict change history for a product, most recent first. `changedBy` is the user for overrides and approved replies, and `null` for the nightly re-check.
 
-> Verdict changes come from two sources: **manual overrides** here (a real user in `changedBy`) and **automated updates** from the manufacturer reply loop (`changedBy = null`). Both are recorded in `VerdictHistory`.
+**🔓 Auth:** Not required
 
 ---
 
-#### `GET /api/verdict/history/{productId}`
-Get the verdict change history for a product, most recent first. Exposes the `VerdictHistory` rows written by overrides and the reply loop — useful for showing users how a verdict evolved.
+## ⏰ Background Jobs (`ProductScheduler`)
 
-**🔓 Auth:** Not required (public)
-
-**Example:** `GET /api/verdict/history/1`
-
-**Response:** Array of `VerdictHistory` objects (empty array if the product has had no verdict changes). Returns `404 {"error": "Product not found"}` if the product doesn't exist.
-
-```json
-[
-  {
-    "id": 1,
-    "previousStatus": "DOUBTFUL",
-    "newStatus": "HALAL",
-    "changedBy": null,
-    "changedAt": "2026-08-21T19:10:32"
-  }
-]
-```
+- **Nightly re-check (00:00 server time):** expired products are re-checked against the current rules. HALAL/HARAM results update the verdict; DOUBTFUL keeps the last verdict, marks `reVerifying`, and refreshes the flagged list if it was already DOUBTFUL. A changed verdict writes history and notifies the waitlist. Products are re-checked every 2 months.
+- **No-reply alerts (09:00 server time):** emails `ADMIN_ALERT_EMAIL` about products emailed 7+ days ago with no reply since that email.
 
 ---
 
@@ -363,70 +339,73 @@ Get the verdict change history for a product, most recent first. Exposes the `Ve
 | Field | Type | Description |
 |---|---|---|
 | `id` | Long | Auto-generated ID |
-| `barcode` | String | Product barcode |
+| `barcode` | String | Product barcode (unique) |
 | `name` | String | Product name |
-| `company` | String | Brand/company name |
+| `company` | String | Brand/company names from Open Food Facts |
 | `ingredients` | String | Full ingredients list |
 | `status` | Enum | `UNKNOWN`, `HALAL`, `HARAM`, `DOUBTFUL` |
-| `verdictReason` | String | Explanation for the current verdict (from the matched ingredient rules, or from a manufacturer reply / manual override) |
-| `flaggedIngredients` | List&lt;String&gt; | The flagged ingredients driving a DOUBTFUL/HARAM verdict |
-| `dataSource` | Enum | Where the product data came from: `OPEN_FOOD_FACTS` (default on scan), `MANUAL`, or `MANUFACTURER`. May be null on products created before this field existed. |
-| `manufacturerEmail` | String | Contact email for outreach (currently null on normal scans — see phase 2 note) |
+| `verdictReason` | String | Why: from the matched rules, an approved reply, or an override |
+| `flaggedIngredients` | List&lt;String&gt; | The HARAM/DOUBTFUL ingredients driving the verdict |
+| `disclaimers` | List&lt;String&gt; | Notes to show under the verdict |
+| `reVerifying` | boolean | A re-check is pending; the last verdict is still shown |
+| `dataSource` | Enum | `OPEN_FOOD_FACTS`, `MANUAL`, or `MANUFACTURER` (may be null on old products) |
+| `manufacturerEmail` | String | Contact used for outreach |
 | `createdAt` | DateTime | When first scanned |
-| `expiresAt` | DateTime | When verdict expires (2 months after scan) |
+| `expiresAt` | DateTime | When the verdict is next re-checked |
 
 ### IngredientRule
-The scholar-curated table that drives scan verdicts. Seeded on first startup from `mashbuh_seed.json`, loaded into memory by `IngredientRuleService`.
-
 | Field | Type | Description |
 |---|---|---|
 | `id` | Long | Auto-generated ID |
 | `ingredient` | String | Canonical ingredient name (unique) |
-| `status` | Enum | `HARAM` or `DOUBTFUL` (only flagged ingredients are stored; anything absent is treated as halal) |
-| `category` | String | e.g. pork-derived, alcohol, slaughter-dependent, source-uncertain |
-| `condition` | String | For source-dependent ingredients, the condition (e.g. "halal if plant-derived") |
+| `status` | Enum | `HARAM`, `DOUBTFUL`, or `HALAL` (cleared) |
+| `category` | String | e.g. pork-derived, alcohol, seafood |
+| `condition` | String | For source-dependent ingredients, the condition |
 | `reason` | String | Short explanation shown to users |
-| `aliases` | List&lt;String&gt; | Alternate spellings, translations, and E-numbers used for matching |
-
-### AppUser
-| Field | Type | Description |
-|---|---|---|
-| `id` | Long | Auto-generated ID |
-| `email` | String | Unique email address |
-| `password` | String | Unused placeholder (`"supabase-managed"`) — Supabase owns the real credential, this API never sees it |
-| `role` | Enum | `USER`, `ADMIN`, `SCHOLAR` — set manually in the database, no promotion endpoint yet |
+| `disclaimer` | String | Optional note shown when this ingredient is present |
+| `aliases` | List&lt;String&gt; | Alternate spellings, translations, and E-numbers |
 
 ### ManufacturerEmail
 | Field | Type | Description |
 |---|---|---|
 | `id` | Long | Auto-generated ID |
 | `product` | Product | The product this email relates to |
-| `emailType` | Enum | `OUTGOING` (outreach sent) or `INCOMING` (manufacturer reply received) |
-| `subject` | String | Email subject |
-| `body` | String | Email body |
-| `sentAt` | DateTime | When an outgoing email was sent (outgoing only) |
-| `receivedAt` | DateTime | When an incoming reply was received (incoming only) |
+| `emailType` | Enum | `OUTGOING`, `INCOMING`, or `ADMIN_ALERT` |
+| `subject` / `body` | String | Email content |
+| `sentAt` / `receivedAt` | DateTime | When sent (outgoing) or received (incoming) |
+| `resendEmailId` | String | Resend's id for an incoming reply (unique; blocks duplicates) |
+| `suggestedStatus` / `suggestedReason` | | The AI's suggestion (incoming only) |
+| `reviewStatus` | Enum | `PENDING`, `APPROVED`, `REJECTED` (incoming only) |
+| `reviewedBy` / `reviewedAt` | | Who reviewed it and when |
+
+### AppUser
+| Field | Type | Description |
+|---|---|---|
+| `id` | Long | Auto-generated ID |
+| `email` | String | Unique email address |
+| `password` | String | Unused placeholder (`"supabase-managed"`) |
+| `role` | Enum | `USER`, `ADMIN`, `SCHOLAR` |
 
 ### VerdictHistory
 | Field | Type | Description |
 |---|---|---|
 | `id` | Long | Auto-generated ID |
 | `product` | Product | The product whose verdict changed |
-| `previousStatus` | Enum | Status before the change |
-| `newStatus` | Enum | Status after the change |
-| `changedBy` | AppUser | The user who made the change, or `null` for automated changes (e.g. from a manufacturer reply) |
-| `changedAt` | DateTime | When the change occurred |
+| `previousStatus` / `newStatus` | Enum | Status before and after |
+| `changedBy` | AppUser | The user, or `null` for the nightly re-check |
+| `changedAt` | DateTime | When the change happened |
+
+Deleting a product: delete child rows first (`product_flagged_ingredients`, `product_disclaimers`, `scan_history`, `waitlist`, `verdict_history`, `manufacturer_emails`).
 
 ---
 
 ## 📱 Notes for Client Developers (Mobile / Web)
 
 - **Base URL:** `https://luqmah-backend.onrender.com` (production) or `http://localhost:8080` (local)
-- **Auth:** clients handle sign-in through Supabase directly, then send the Supabase JWT as `Authorization: Bearer <token>`. Native (Kotlin/Swift) apps can use a Supabase client SDK or hit Supabase's auth REST endpoints directly. You'll need the Supabase **project URL** and **anon key** (the anon key is safe to ship in a client app).
-- **Guest scan limit:** unauthenticated scans are capped at 10/day. To make this per-device (so it's not shared across a network's IP), the app should send a stable per-install UUID as the `X-Device-Id` header on requests; signed-in users are never limited.
-- **CORS:** only affects browser clients. Native mobile apps are **not** subject to CORS — ignore any CORS setup, it doesn't apply to you. For a web client, the allowed origin is controlled by the backend's `FRONTEND_URL`.
-- **Errors:** non-2xx responses return JSON `{"error": "message"}` with an appropriate status code (404 not found, 400 bad request, etc.) — parse the `error` field for a user-facing message.
-- The scan endpoint is public (no token needed), but send a token to record scan history.
-- Scans are resolved from the ingredient rules table and do **not** require the AI service to be running. The AI service is only needed for the manufacturer reply loop.
-- Tokens are Supabase-issued; expiry and refresh are governed by your Supabase project's session settings, not this API.
-- **Cold starts:** the free-tier host sleeps after inactivity, so the first request after an idle period can take 30–50s. This is expected, not a bug — subsequent requests are fast.
+- **Auth:** sign in through Supabase directly, call `POST /api/auth/sync`, then send the Supabase JWT as `Authorization: Bearer <token>`. A `401` from sync means log in again.
+- **Guests:** send a stable per-install UUID as `X-Device-Id` on every request. Guests get 10 scans/day; signed-in users are unlimited.
+- **Verdict screen:** show `status`, `verdictReason`, `flaggedIngredients`, every entry in `disclaimers`, and a "re-checking" label when `reVerifying` is true.
+- **Push:** register the FCM token after login and on refresh; unregister on logout.
+- **Lists:** `search` and `history` are paginated (`content`, `totalElements`, ...).
+- **Errors:** non-2xx responses return `{"error": "message"}`.
+- **CORS:** only affects browser clients; native apps can ignore it.

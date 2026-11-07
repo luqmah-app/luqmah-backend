@@ -11,6 +11,7 @@ import com.halalsnap.halalsnap_backend.model.ProductStatus;
 import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -80,7 +81,21 @@ public class ProductService {
         product.setDataSource(DataSource.OPEN_FOOD_FACTS);
         product.setExpiresAt(LocalDateTime.now().plusMonths(2));
 
-        return applyRulesAndOutreach(productRepository.save(product));
+        Optional<Product> saved = saveNewProduct(product);
+        if (saved.isEmpty()) {
+            // another scan saved this barcode at the same moment; use that row
+            return productRepository.findByBarcode(barcode).orElse(null);
+        }
+        return applyRulesAndOutreach(saved.get());
+    }
+
+    /** Saves a new product, or empty if the barcode already exists (barcode is unique). */
+    Optional<Product> saveNewProduct(Product product) {
+        try {
+            return Optional.of(productRepository.save(product));
+        } catch (DataIntegrityViolationException e) {
+            return Optional.empty();
+        }
     }
 
     /**
@@ -176,7 +191,7 @@ public class ProductService {
      * Sends the outreach email and records it. Like a manual resend, a re-ask updates the
      * existing outreach record and clears old no-reply alerts, so the 7-day clock restarts.
      */
-    private boolean sendOutreach(Product product, List<String> flaggedIngredients, ManufacturerEmail previous) {
+    public boolean sendOutreach(Product product, List<String> flaggedIngredients, ManufacturerEmail previous) {
         String subject = "Halal Status Inquiry - " + product.getName();
         String body = emailService.buildManufacturerEmail(
                 product.getName(),

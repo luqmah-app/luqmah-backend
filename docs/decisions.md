@@ -118,7 +118,11 @@ Why things are the way they are. Newest decisions at the top of each section.
 
 ## Security and access
 - **Guests must send `X-Device-Id`.** 10 scans/day per device, 30 requests/min per IP. The IP
-  fallback was removed once the app sent the header. Known gap: device IDs can be spoofed.
+  fallback was removed once the app sent the header. Known gap: device IDs can be spoofed. Only a
+  valid login token skips the guest cap (a made-up `Authorization` header doesn't). Buckets are
+  cleared every midnight, so the cap is per calendar day and memory doesn't grow forever.
+- **API docs (Swagger) are off in production.** Turn on locally with `API_DOCS_ENABLED=true`.
+- **Bad or expired token on `/api/auth/sync` returns 401** (was 500).
 - **Only numeric product IDs are public** (`GET /api/products/{id:\d+}`). The old `{id}` rule
   also matched words like "history" and made protected routes public.
 - **Missing Authorization header returns 401**, not 500.
@@ -127,6 +131,10 @@ Why things are the way they are. Newest decisions at the top of each section.
   The first admin is set via SQL; after that, use the role-promotion endpoint.
 
 ## Notifications
+- **Overrides only notify on a real change.** Setting the same verdict clears `reVerifying` but
+  writes no history and keeps the waitlist.
+- **Manufacturer replies are saved once.** Each reply stores Resend's `email_id` (unique); a
+  retried webhook is skipped. Webhooks older than 5 minutes are rejected.
 - **Waitlist users get email and push** when a verdict changes, from an admin override, an
   approved manufacturer reply, or the nightly re-check against the rules table (which also writes
   verdict history with no user).

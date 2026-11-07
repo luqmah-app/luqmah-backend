@@ -12,6 +12,7 @@ import com.nimbusds.jwt.proc.ConfigurableJWTProcessor;
 import com.nimbusds.jwt.proc.DefaultJWTProcessor;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.stereotype.Service;
 
 import java.net.URL;
@@ -67,15 +68,8 @@ public class JwtService {
 
             return claims.getStringClaim("email");
         } catch (Exception e) {
-            throw new RuntimeException("Token verification failed: " + e.getMessage());
-        }
-    }
-
-    public boolean isTokenValid(String token, String username) {
-        try {
-            return extractUsername(token).equals(username);
-        } catch (Exception e) {
-            return false;
+            // BadCredentialsException maps to 401 in GlobalExceptionHandler
+            throw new BadCredentialsException("Token verification failed: " + e.getMessage());
         }
     }
 

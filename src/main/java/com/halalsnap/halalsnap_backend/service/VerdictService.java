@@ -47,7 +47,14 @@ public class VerdictService {
         ProductStatus oldStatus = product.getStatus();
 
         product.setStatus(newStatus);
+        // a human decided, so it's no longer waiting on a re-check
+        product.setReVerifying(false);
         productRepository.save(product);
+
+        // same verdict: nothing to record or announce, and keep people on the waitlist
+        if (oldStatus == newStatus) {
+            return;
+        }
 
         VerdictHistory history = new VerdictHistory();
         history.setProduct(product);

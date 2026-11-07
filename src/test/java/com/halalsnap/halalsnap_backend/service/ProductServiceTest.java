@@ -167,6 +167,16 @@ class ProductServiceTest {
         assertFalse(p.isReVerifying());
     }
 
+    // ---- saving a new barcode ----
+
+    @Test
+    void saveNewProduct_barcodeAlreadySaved_returnsEmpty() {
+        when(productRepository.save(any(Product.class)))
+                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("duplicate barcode"));
+
+        assertTrue(service.saveNewProduct(product(null)).isEmpty());
+    }
+
     // ---- first send on a new product ----
 
     @Test

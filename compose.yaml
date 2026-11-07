@@ -1,9 +1,0 @@
-services:
-  postgres:
-    image: 'postgres:latest'
-    environment:
-      - 'POSTGRES_DB=halalsnap'
-      - 'POSTGRES_PASSWORD=halalsnap123'
-      - 'POSTGRES_USER=halalsnap'
-    ports:
-      - '5432'

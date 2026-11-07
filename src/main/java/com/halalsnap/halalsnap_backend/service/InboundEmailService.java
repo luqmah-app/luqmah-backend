@@ -35,6 +35,7 @@ public class InboundEmailService {
 
     private static final Pattern PRODUCT_ID_PATTERN = Pattern.compile("product-(\\d+)@");
     private static final String HMAC_ALGORITHM = "HmacSHA256";
+    private static final long MAX_WEBHOOK_AGE_SECONDS = 5 * 60;
 
     @Value("${RESEND_API_KEY}")
     private String resendApiKey;
@@ -63,6 +64,16 @@ public class InboundEmailService {
     public void verifySignature(String rawBody, String svixId, String svixTimestamp, String svixSignature) {
         if (svixId == null || svixTimestamp == null || svixSignature == null) {
             throw new SecurityException("Missing Svix signature headers");
+        }
+
+        // reject old requests so a captured webhook can't be replayed later
+        try {
+            long sentAt = Long.parseLong(svixTimestamp.trim());
+            if (Math.abs(System.currentTimeMillis() / 1000 - sentAt) > MAX_WEBHOOK_AGE_SECONDS) {
+                throw new SecurityException("Webhook timestamp too old");
+            }
+        } catch (NumberFormatException e) {
+            throw new SecurityException("Invalid Svix timestamp");
         }
 
         String expected = sign(svixId + "." + svixTimestamp + "." + rawBody);
@@ -110,8 +121,14 @@ public class InboundEmailService {
             throw new IllegalArgumentException("Missing email_id in webhook payload");
         }
 
-        ResendReceivedEmail email = fetchReceivedEmail(event.getData().getEmailId());
-        ManufacturerEmail reply = recordReply(email);
+        String emailId = event.getData().getEmailId();
+        if (manufacturerEmailRepository.existsByResendEmailId(emailId)) {
+            log.info("Reply {} already recorded; ignoring repeated webhook", emailId);
+            return true;
+        }
+
+        ResendReceivedEmail email = fetchReceivedEmail(emailId);
+        ManufacturerEmail reply = recordReply(email, emailId);
         suggestVerdict(reply);
         return true;
     }
@@ -124,7 +141,7 @@ public class InboundEmailService {
                 .body(ResendReceivedEmail.class);
     }
 
-    private ManufacturerEmail recordReply(ResendReceivedEmail email) {
+    private ManufacturerEmail recordReply(ResendReceivedEmail email, String resendEmailId) {
         Long productId = extractProductId(email == null ? null : email.getTo());
 
         Product product = productRepository.findById(productId)
@@ -136,6 +153,7 @@ public class InboundEmailService {
         reply.setSubject(email.getSubject());
         reply.setBody(email.getText());
         reply.setReceivedAt(LocalDateTime.now());
+        reply.setResendEmailId(resendEmailId);
         // every reply waits for an ADMIN or SCHOLAR, even if the AI can't read it
         reply.setReviewStatus(ReviewStatus.PENDING);
 

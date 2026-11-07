@@ -12,7 +12,6 @@ import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
 import com.halalsnap.halalsnap_backend.repository.ScanHistoryRepository;
 import com.halalsnap.halalsnap_backend.service.CompanyContactService;
-import com.halalsnap.halalsnap_backend.service.EmailService;
 import com.halalsnap.halalsnap_backend.service.JwtService;
 import com.halalsnap.halalsnap_backend.service.ProductService;
 import org.slf4j.Logger;
@@ -35,7 +34,6 @@ public class ProductController {
 
     private final ProductService productService;
     private final ProductRepository productRepository;
-    private final EmailService emailService;
     private final ManufacturerEmailRepository manufacturerEmailRepository;
     private final ScanHistoryRepository scanHistoryRepository;
     private final AppUserRepository appUserRepository;
@@ -43,12 +41,11 @@ public class ProductController {
     private final CompanyContactService companyContactService;
 
     public ProductController(ProductService productService, ProductRepository productRepository,
-                             EmailService emailService, ManufacturerEmailRepository manufacturerEmailRepository,
+                             ManufacturerEmailRepository manufacturerEmailRepository,
                              ScanHistoryRepository scanHistoryRepository, AppUserRepository appUserRepository,
                              JwtService jwtService, CompanyContactService companyContactService) {
         this.productService = productService;
         this.productRepository = productRepository;
-        this.emailService = emailService;
         this.manufacturerEmailRepository = manufacturerEmailRepository;
         this.scanHistoryRepository = scanHistoryRepository;
         this.appUserRepository = appUserRepository;
@@ -170,32 +167,11 @@ public class ProductController {
                     .body("Manufacturer has already been contacted for this product. Use resend=true to send again.");
         }
 
-        String subject = "Halal Status Inquiry - " + product.getName();
-        String body = emailService.buildManufacturerEmail(
-                product.getName(),
-                product.getCompany(),
-                product.getFlaggedIngredients()
-        );
-
-        String replyTo = emailService.buildReplyToAddress(product.getId());
-        boolean sent = emailService.sendEmail(product.getManufacturerEmail(), subject, body, replyTo);
+        boolean sent = productService.sendOutreach(product, product.getFlaggedIngredients(),
+                previous.isEmpty() ? null : previous.get(0));
 
         if (!sent) {
             return ResponseEntity.status(502).body("Email failed to send - not recorded. Check email service status.");
-        }
-
-        ManufacturerEmail emailRecord = previous.isEmpty() ? new ManufacturerEmail() : previous.get(0);
-        emailRecord.setProduct(product);
-        emailRecord.setEmailType(EmailType.OUTGOING);
-        emailRecord.setSubject(subject);
-        emailRecord.setBody(body);
-        emailRecord.setSentAt(LocalDateTime.now());
-        manufacturerEmailRepository.save(emailRecord);
-
-        if (!previous.isEmpty()) {
-            // restart the no-reply clock for the new address
-            manufacturerEmailRepository.deleteAll(
-                    manufacturerEmailRepository.findByProductAndEmailType(product, EmailType.ADMIN_ALERT));
         }
 
         return ResponseEntity.ok(previous.isEmpty() ? "Manufacturer email sent" : "Manufacturer email resent");

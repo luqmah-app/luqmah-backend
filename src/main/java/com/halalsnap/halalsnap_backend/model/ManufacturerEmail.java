@@ -31,6 +31,10 @@ public class ManufacturerEmail {
     private LocalDateTime sentAt;
     private LocalDateTime receivedAt;
 
+    // Resend's id for an incoming reply, so a retried webhook isn't saved twice
+    @Column(unique = true)
+    private String resendEmailId;
+
     // Incoming replies only: the AI's suggested verdict, which a human must review before it applies.
     @Enumerated(EnumType.STRING)
     private ProductStatus suggestedStatus;

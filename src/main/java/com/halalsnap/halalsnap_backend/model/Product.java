@@ -17,6 +17,8 @@ public class Product {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // unique so two scans of a new barcode at once can't create two rows
+    @Column(unique = true)
     private String barcode;
     private String name;
     private String company;
