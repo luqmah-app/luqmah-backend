@@ -16,8 +16,9 @@ public class DeviceToken {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(unique = true, nullable = false, length = 512)
-    private String token;
+    // Firebase Installation ID. The column keeps its old name so no migration is needed.
+    @Column(name = "token", unique = true, nullable = false, length = 512)
+    private String fid;
 
     @ManyToOne(optional = false)
     @JoinColumn(name = "user_id")

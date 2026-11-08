@@ -8,6 +8,6 @@ import java.util.List;
 import java.util.Optional;
 
 public interface DeviceTokenRepository extends JpaRepository<DeviceToken, Long> {
-    Optional<DeviceToken> findByToken(String token);
+    Optional<DeviceToken> findByFid(String fid);
     List<DeviceToken> findByUser(AppUser user);
 }

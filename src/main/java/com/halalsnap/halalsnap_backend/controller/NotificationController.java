@@ -24,44 +24,45 @@ public class NotificationController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<String> register(@RequestBody RegisterTokenRequest request) {
-        if (request == null || request.token() == null || request.token().isBlank()) {
-            throw new BadRequestException("Device token is required");
+    public ResponseEntity<String> register(@RequestBody RegisterDeviceRequest request) {
+        if (request == null || request.fid() == null || request.fid().isBlank()) {
+            throw new BadRequestException("fid is required");
         }
 
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
         AppUser user = appUserRepository.findByEmail(email)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        String token = request.token().trim();
+        String fid = request.fid().trim();
 
-        // same device may log into a different account; move the token to the current user
-        DeviceToken deviceToken = deviceTokenRepository.findByToken(token)
+        // same device may log into a different account; move the FID to the current user
+        DeviceToken deviceToken = deviceTokenRepository.findByFid(fid)
                 .orElseGet(DeviceToken::new);
-        deviceToken.setToken(token);
+        deviceToken.setFid(fid);
         deviceToken.setUser(user);
         deviceTokenRepository.save(deviceToken);
 
-        return ResponseEntity.ok("Device token registered");
+        return ResponseEntity.ok("Device registered");
     }
 
     /**
-     * Call on logout so this device stops getting the account's pushes. Only removes the token if
+     * Call on logout so this device stops getting the account's pushes. Only removes the FID if
      * it belongs to the caller; succeeds either way so the app can call it blindly.
      */
     @PostMapping("/unregister")
-    public ResponseEntity<String> unregister(@RequestBody RegisterTokenRequest request) {
-        if (request == null || request.token() == null || request.token().isBlank()) {
-            throw new BadRequestException("Device token is required");
+    public ResponseEntity<String> unregister(@RequestBody RegisterDeviceRequest request) {
+        if (request == null || request.fid() == null || request.fid().isBlank()) {
+            throw new BadRequestException("fid is required");
         }
 
         String email = SecurityContextHolder.getContext().getAuthentication().getName();
-        deviceTokenRepository.findByToken(request.token().trim())
+        deviceTokenRepository.findByFid(request.fid().trim())
                 .filter(deviceToken -> deviceToken.getUser() != null && email.equals(deviceToken.getUser().getEmail()))
                 .ifPresent(deviceTokenRepository::delete);
 
-        return ResponseEntity.ok("Device token unregistered");
+        return ResponseEntity.ok("Device unregistered");
     }
 
-    public record RegisterTokenRequest(String token) {}
+    /** fid = the app's Firebase Installation ID (FCM registration tokens are deprecated). */
+    public record RegisterDeviceRequest(String fid) {}
 }

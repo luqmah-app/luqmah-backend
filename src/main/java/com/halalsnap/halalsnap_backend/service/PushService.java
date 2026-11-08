@@ -39,7 +39,7 @@ public class PushService {
         List<DeviceToken> tokens = deviceTokenRepository.findByUser(user);
         for (DeviceToken deviceToken : tokens) {
             Message message = Message.builder()
-                    .setToken(deviceToken.getToken())
+                    .setFid(deviceToken.getFid())
                     .setNotification(Notification.builder()
                             .setTitle(title)
                             .setBody(body)
@@ -50,9 +50,9 @@ public class PushService {
                 FirebaseMessaging.getInstance().send(message);
             } catch (FirebaseMessagingException e) {
                 if (e.getMessagingErrorCode() == MessagingErrorCode.UNREGISTERED) {
-                    // app uninstalled or token expired; stop sending to it
+                    // app uninstalled or FID no longer valid; stop sending to it
                     deviceTokenRepository.delete(deviceToken);
-                    log.info("Removed unregistered device token for {}", user.getEmail());
+                    log.info("Removed unregistered device FID for {}", user.getEmail());
                 } else {
                     log.error("Push failed for {}: {}", user.getEmail(), e.getMessage());
                 }

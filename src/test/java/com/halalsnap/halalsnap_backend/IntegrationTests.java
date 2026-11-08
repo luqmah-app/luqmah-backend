@@ -737,61 +737,61 @@ class IntegrationTests {
         when(jwtService.extractUsername("other-token")).thenReturn(OTHER_EMAIL);
     }
 
-    private String tokenOwner(String fcmToken) {
-        return deviceTokenRepository.findByToken(fcmToken).map(t -> t.getUser().getEmail()).orElse(null);
+    private String fidOwner(String fid) {
+        return deviceTokenRepository.findByFid(fid).map(t -> t.getUser().getEmail()).orElse(null);
     }
 
     @Test
-    void registerToken_savesAndMovesToNewAccount() throws Exception {
+    void registerFid_savesAndMovesToNewAccount() throws Exception {
         addOtherUser();
 
         mockMvc.perform(post("/api/notifications/register").header("Authorization", TOKEN)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"fcm-1\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"fid\":\"fcm-1\"}"))
                 .andExpect(status().isOk());
-        assertEquals(USER_EMAIL, tokenOwner("fcm-1"));
+        assertEquals(USER_EMAIL, fidOwner("fcm-1"));
 
         // same phone, different account logs in
         mockMvc.perform(post("/api/notifications/register").header("Authorization", OTHER_TOKEN)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"fcm-1\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"fid\":\"fcm-1\"}"))
                 .andExpect(status().isOk());
-        assertEquals(OTHER_EMAIL, tokenOwner("fcm-1"));
+        assertEquals(OTHER_EMAIL, fidOwner("fcm-1"));
         assertEquals(1, deviceTokenRepository.count());
     }
 
     @Test
-    void registerToken_blank_returns400() throws Exception {
+    void registerFid_blank_returns400() throws Exception {
         mockMvc.perform(post("/api/notifications/register").header("Authorization", TOKEN)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"  \"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"fid\":\"  \"}"))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
-    void registerToken_withoutLogin_isRejected() throws Exception {
+    void registerFid_withoutLogin_isRejected() throws Exception {
         mockMvc.perform(post("/api/notifications/register")
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"fcm-1\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"fid\":\"fcm-1\"}"))
                 .andExpect(status().is4xxClientError());
         assertEquals(0, deviceTokenRepository.count());
     }
 
     @Test
-    void unregisterToken_removesOnlyCallersOwnToken() throws Exception {
+    void unregisterFid_removesOnlyCallersOwnFid() throws Exception {
         addOtherUser();
         mockMvc.perform(post("/api/notifications/register").header("Authorization", TOKEN)
-                .contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"fcm-mine\"}"));
+                .contentType(MediaType.APPLICATION_JSON).content("{\"fid\":\"fcm-mine\"}"));
 
         // another account can't remove it
         mockMvc.perform(post("/api/notifications/unregister").header("Authorization", OTHER_TOKEN)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"fcm-mine\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"fid\":\"fcm-mine\"}"))
                 .andExpect(status().isOk());
-        assertEquals(USER_EMAIL, tokenOwner("fcm-mine"));
+        assertEquals(USER_EMAIL, fidOwner("fcm-mine"));
 
         // the owner can, and calling again is fine
         mockMvc.perform(post("/api/notifications/unregister").header("Authorization", TOKEN)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"fcm-mine\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"fid\":\"fcm-mine\"}"))
                 .andExpect(status().isOk());
-        assertNull(tokenOwner("fcm-mine"));
+        assertNull(fidOwner("fcm-mine"));
         mockMvc.perform(post("/api/notifications/unregister").header("Authorization", TOKEN)
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"fcm-mine\"}"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"fid\":\"fcm-mine\"}"))
                 .andExpect(status().isOk());
     }
 

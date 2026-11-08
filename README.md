@@ -302,10 +302,10 @@ Join the waitlist for a DOUBTFUL product. The user gets an email (and a push, on
 ### 📲 Push Notifications
 
 #### `POST /api/notifications/register`
-Body `{"token": "<fcm token>"}`. Call after login and whenever the FCM token refreshes. If the same device logs into another account, the token moves to that account.
+Body `{"fid": "<Firebase Installation ID>"}`. FCM registration tokens are deprecated, so the app registers its FID (Android: `FirebaseMessaging.register()` / `onRegistered`). Call after login and whenever the FID changes. If the same device logs into another account, the FID moves to that account.
 
 #### `POST /api/notifications/unregister`
-Same body. Call on logout. Only removes the caller's own token; always returns `200`.
+Same body. Call on logout. Only removes the caller's own FID; always returns `200`.
 
 **🔒 Auth:** Required for both. Push data includes `productId`, so a tap can open the product.
 
