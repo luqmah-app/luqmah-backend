@@ -11,8 +11,11 @@ Update this file when an item is done, decided, or blocked.
   FIREBASE_SERVICE_ACCOUNT_JSON on Render to turn push on
 
 ## After backend complete, before launch
-- Website: marketing + admin pages in a new `luqmah-web` repo (Next.js). Design approved
-  2026-11-07; build next.
+- Website (`luqmah-web`): built and merged 2026-11-08. Before launch: set CONTACT_EMAIL in
+  `src/lib/site.ts`, pick a domain and host, add it to FRONTEND_URL on Render and the Supabase
+  redirect list (see its README). Check the signed-in admin pages in dark mode.
+- Backend: make reply approve/reject transactional (lock or conditional update on PENDING), and
+  add a cooldown on manufacturer email resend
 - In-app account deletion (Apple requires it for apps with sign-up)
 - Waitlist update emails still say "HalalSnap" in the subject
 
