@@ -2,7 +2,11 @@
 
 Update this file when an item is done, decided, or blocked.
 
-## Waiting on Adham
+## Waiting on Adham (in this order)
+- Set up Luqmah as its own organization/company: a Luqmah GitHub org, social media accounts, and
+  a LinkedIn page.
+- Move the repos (backend, AI service, website) into the Luqmah GitHub org. After moving, reconnect
+  the hosts' deploys to the new repo paths (Vercel's free plan can't deploy from an org repo).
 - Pick hosting and set up website + backend + AI service:
   - Free: keep backend + AI on Render free, website on Render free or Vercel Hobby. Free services
     sleep, so the first request is slow.
