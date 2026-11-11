@@ -145,7 +145,7 @@ public class VerdictService {
         for (Waitlist entry : waitlist) {
             AppUser waitingUser = entry.getUser();
 
-            String subject = "HalalSnap: Verdict update for " + product.getName();
+            String subject = "Luqmah: Verdict update for " + product.getName();
             String body = "The verdict for " + product.getName() + " has been updated to " + newStatus + ".";
             emailService.sendEmail(waitingUser.getEmail(), subject, body);
 
