@@ -28,6 +28,10 @@ public class AppUser {
     @Size(min = 8)
     private String password;
 
+    // Supabase auth user id (JWT "sub"); filled on sync, used to delete the Supabase login
+    @Column(unique = true)
+    private String supabaseId;
+
     @Enumerated(EnumType.STRING)
     private UserRole role;
 

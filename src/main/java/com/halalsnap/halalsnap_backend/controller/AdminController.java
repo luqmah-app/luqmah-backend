@@ -12,6 +12,7 @@ import com.halalsnap.halalsnap_backend.model.UserRole;
 import com.halalsnap.halalsnap_backend.repository.AppUserRepository;
 import com.halalsnap.halalsnap_backend.repository.ManufacturerEmailRepository;
 import com.halalsnap.halalsnap_backend.repository.ProductRepository;
+import com.halalsnap.halalsnap_backend.service.AccountService;
 import com.halalsnap.halalsnap_backend.service.CompanyContactService;
 import com.halalsnap.halalsnap_backend.service.VerdictService;
 import org.springframework.http.ResponseEntity;
@@ -36,17 +37,30 @@ public class AdminController {
     private final ProductRepository productRepository;
     private final CompanyContactService companyContactService;
     private final VerdictService verdictService;
+    private final AccountService accountService;
 
     public AdminController(AppUserRepository appUserRepository,
                            ManufacturerEmailRepository manufacturerEmailRepository,
                            ProductRepository productRepository,
                            CompanyContactService companyContactService,
-                           VerdictService verdictService) {
+                           VerdictService verdictService,
+                           AccountService accountService) {
         this.appUserRepository = appUserRepository;
         this.manufacturerEmailRepository = manufacturerEmailRepository;
         this.productRepository = productRepository;
         this.companyContactService = companyContactService;
         this.verdictService = verdictService;
+        this.accountService = accountService;
+    }
+
+    /** Deletes a scholar's or shopper's account (data and Supabase login). Admin accounts can't be deleted. */
+    @DeleteMapping("/users/{email}")
+    public ResponseEntity<Map<String, String>> deleteUser(@PathVariable String email) {
+        AppUser target = appUserRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        String adminEmail = SecurityContextHolder.getContext().getAuthentication().getName();
+        accountService.deleteByAdmin(target, adminEmail);
+        return ResponseEntity.ok(Map.of("status", "deleted"));
     }
 
     @PatchMapping("/users/{email}/role")

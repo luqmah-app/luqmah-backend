@@ -40,6 +40,8 @@ public interface ManufacturerEmailRepository extends JpaRepository<ManufacturerE
                   @Param("expectedSentAt") LocalDateTime expectedSentAt,
                   @Param("newSentAt") LocalDateTime newSentAt);
 
+    // replies a given person reviewed, to unlink them when their account is deleted
+    List<ManufacturerEmail> findByReviewedBy(String reviewedBy);
     // replies waiting for human review, oldest first
     List<ManufacturerEmail> findByEmailTypeAndReviewStatusOrderByReceivedAtAsc(EmailType emailType, ReviewStatus reviewStatus);
 }

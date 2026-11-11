@@ -12,5 +12,6 @@ public interface WaitlistRepository extends JpaRepository<Waitlist, Long> {
     List<Waitlist> findAllByProduct(Product product);
 
     Boolean existsByProductAndUser(Product product, AppUser user);
+    List<Waitlist> findByUser(AppUser user);
 
 }

@@ -47,30 +47,43 @@ public class JwtService {
 
     public String extractUsername(String token) {
         try {
-            // verifies signature against the cached JWKS (no network call per request)
-            JWTClaimsSet claims = jwtProcessor.process(token, null);
-
-            // issuer check — must be from our Supabase project
-            if (!expectedIssuer.equals(claims.getIssuer())) {
-                throw new RuntimeException("Invalid token issuer");
-            }
-
-            // audience check — must be intended for our app
-            if (claims.getAudience() == null || !claims.getAudience().contains(expectedAudience)) {
-                throw new RuntimeException("Invalid token audience");
-            }
-
-            // expiry check
-            Date expiration = claims.getExpirationTime();
-            if (expiration == null || expiration.before(new Date())) {
-                throw new RuntimeException("Token expired");
-            }
-
-            return claims.getStringClaim("email");
+            return verifiedClaims(token).getStringClaim("email");
         } catch (Exception e) {
             // BadCredentialsException maps to 401 in GlobalExceptionHandler
             throw new BadCredentialsException("Token verification failed: " + e.getMessage());
         }
+    }
+
+    /** The Supabase user id (the token's "sub"), needed to delete the Supabase login. */
+    public String extractSubject(String token) {
+        try {
+            return verifiedClaims(token).getSubject();
+        } catch (Exception e) {
+            throw new BadCredentialsException("Token verification failed: " + e.getMessage());
+        }
+    }
+
+    private JWTClaimsSet verifiedClaims(String token) throws Exception {
+        // verifies signature against the cached JWKS (no network call per request)
+        JWTClaimsSet claims = jwtProcessor.process(token, null);
+
+        // issuer check — must be from our Supabase project
+        if (!expectedIssuer.equals(claims.getIssuer())) {
+            throw new RuntimeException("Invalid token issuer");
+        }
+
+        // audience check — must be intended for our app
+        if (claims.getAudience() == null || !claims.getAudience().contains(expectedAudience)) {
+            throw new RuntimeException("Invalid token audience");
+        }
+
+        // expiry check
+        Date expiration = claims.getExpirationTime();
+        if (expiration == null || expiration.before(new Date())) {
+            throw new RuntimeException("Token expired");
+        }
+
+        return claims;
     }
 
     public boolean isEmailVerified(String token) {

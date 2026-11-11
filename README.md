@@ -79,6 +79,7 @@ cd HalalSnap-Backend
 | `OUTREACH_AUTO_SEND` | Kill switch for automatic outreach (first sends to manual contacts, and 3-month re-asks). Defaults to `false`. |
 | `ADMIN_ALERT_EMAIL` | Where "no manufacturer reply after 7 days" alerts go. Defaults to `admin@luqmah.app`. |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | Full Firebase service account JSON, in one variable. Unset = push notifications off. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase secret (service_role) key, used only to delete Supabase logins when an account is deleted. Server only, never in the app or website. Unset = account deletion returns `503`. |
 | `FRONTEND_URL` | Allowed CORS origin. Defaults to `http://localhost:3000`. Only relevant for browser clients. |
 | `API_DOCS_ENABLED` | `true` turns on Swagger UI (`/swagger-ui.html`) and `/v3/api-docs`. Off by default; keep it off in production. |
 | `RESEND_API_URL` | Base URL for the Resend API. Defaults to `https://api.resend.com` — only override for local testing against a stub. |
@@ -180,6 +181,13 @@ The current user's email and role, from the `AppUser` table.
 **🔒 Auth:** Required
 
 Possible roles: `USER`, `ADMIN`, `SCHOLAR`
+
+#### `DELETE /api/auth/account`
+Deletes the caller's account (Apple requires in-app account deletion). Removes their Supabase login first, then their scan history, waitlist entries, device FIDs and user row. Products stay. Returns `{"status": "deleted"}`; the app should then sign out locally.
+
+Shoppers only: an `ADMIN` or `SCHOLAR` gets `400` (an admin removes those accounts instead). `502` if Supabase couldn't delete the login (nothing is deleted, try again); `503` if `SUPABASE_SERVICE_ROLE_KEY` isn't set.
+
+**🔒 Auth:** Required
 
 ---
 
@@ -285,6 +293,7 @@ All under `/api/admin`. **ADMIN only**, except where marked **ADMIN or SCHOLAR**
 | `GET /company-contacts` | ADMIN | All saved manufacturer contacts (manual and Hunter) |
 | `PUT /company-contacts` | ADMIN | Body `{"companyName": "...", "email": "..."}`. Saves a checked (manual) contact that beats Hunter. |
 | `PATCH /users/{email}/role?role=` | ADMIN | Sets a user's role (`USER`, `ADMIN`, `SCHOLAR`) |
+| `DELETE /users/{email}` | ADMIN | Deletes a scholar's or shopper's account, same as `DELETE /api/auth/account`. Verdict history they made stays but no longer points to them. Can't delete an admin or yourself (`400`). `400` if the user hasn't signed in since this was added (no stored Supabase id yet). |
 
 ---
 

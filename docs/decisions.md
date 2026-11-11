@@ -117,6 +117,12 @@ Why things are the way they are. Newest decisions at the top of each section.
 - **No-signup notify: dropped.**
 
 ## Security and access
+- **Account deletion (Adham, 2026-11-10).** Apple requires it. `DELETE /api/auth/account` removes
+  the user's data and their Supabase login in one call; the backend uses the service_role key
+  (server only). Admin and scholar accounts are handled separately from shopper accounts: they
+  can't delete themselves; an admin removes them with `DELETE /api/admin/users/{email}`. Admins
+  can't be deleted that way. Verdict history they made stays but no longer points to them. The
+  Supabase login is deleted first, so a failure there leaves everything in place.
 - **Guests must send `X-Device-Id`.** 10 scans/day per device, 30 requests/min per IP. The IP
   fallback was removed once the app sent the header. Known gap: device IDs can be spoofed. Only a
   valid login token skips the guest cap (a made-up `Authorization` header doesn't). Buckets are

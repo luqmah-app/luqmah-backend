@@ -3,6 +3,12 @@
 Update this file when an item is done, decided, or blocked.
 
 ## Waiting on Adham
+- Account deletion (backend done 2026-11-10):
+  - Set SUPABASE_SERVICE_ROLE_KEY on Render (Supabase: Project Settings > API Keys > secret /
+    service_role key). Server only, never in the app or website.
+  - Tell Idris: add a "Delete account" button that shows a confirmation, calls
+    `DELETE /api/auth/account`, then signs out and returns to the start screen.
+  - Update the website privacy page: account deletion is in the app, not by email.
 - Decide hosting for website + backend + AI service:
   - Free: keep backend + AI on Render free, website on Render free or Vercel Hobby. Free services
     sleep, so the first request is slow.
@@ -22,7 +28,6 @@ Update this file when an item is done, decided, or blocked.
   redirect list (see its README). Click through the signed-in admin pages once.
 - Backend: make reply approve/reject transactional (lock or conditional update on PENDING), and
   add a cooldown on manufacturer email resend
-- In-app account deletion (Apple requires it for apps with sign-up)
 
 ## Maybe someday
 - Boycott list (separate field, never blended into halal status)

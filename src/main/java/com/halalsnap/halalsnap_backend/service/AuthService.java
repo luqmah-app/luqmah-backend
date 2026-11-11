@@ -22,14 +22,21 @@ public class AuthService {
 
     public AppUser getOrCreateUser(String token) {
         String email = jwtService.extractUsername(token);
+        String supabaseId = jwtService.extractSubject(token);
         log.info("Syncing user: {}", email);
-        return appUserRepository.findByEmail(email).orElseGet(() -> {
+        AppUser user = appUserRepository.findByEmail(email).orElseGet(() -> {
             log.info("Creating new user: {}", email);
             AppUser newUser = new AppUser();
             newUser.setEmail(email);
             newUser.setPassword("supabase-managed");
             newUser.setRole(UserRole.USER);
-            return appUserRepository.save(newUser);
+            return newUser;
         });
+        // older accounts were created before we stored the Supabase id; fill it in on their next sync
+        if (supabaseId != null && !supabaseId.equals(user.getSupabaseId())) {
+            user.setSupabaseId(supabaseId);
+            return appUserRepository.save(user);
+        }
+        return user.getId() == null ? appUserRepository.save(user) : user;
     }
 }

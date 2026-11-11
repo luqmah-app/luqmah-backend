@@ -1,6 +1,7 @@
 package com.halalsnap.halalsnap_backend;
 
 import com.halalsnap.halalsnap_backend.model.AppUser;
+import com.halalsnap.halalsnap_backend.model.DeviceToken;
 import com.halalsnap.halalsnap_backend.model.EmailType;
 import com.halalsnap.halalsnap_backend.model.ManufacturerEmail;
 import com.halalsnap.halalsnap_backend.model.Product;
@@ -21,6 +22,7 @@ import com.halalsnap.halalsnap_backend.security.RateLimitFilter;
 import com.halalsnap.halalsnap_backend.service.EmailService;
 import com.halalsnap.halalsnap_backend.service.IngredientRuleService;
 import com.halalsnap.halalsnap_backend.service.JwtService;
+import com.halalsnap.halalsnap_backend.service.SupabaseAdminService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,10 +47,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -99,6 +103,9 @@ class IntegrationTests {
     @MockitoBean
     private EmailService emailService;
 
+    @MockitoBean
+    private SupabaseAdminService supabaseAdminService;
+
     private MockMvc mockMvc;
 
     private static final String TOKEN = "Bearer test-token";
@@ -130,6 +137,8 @@ class IntegrationTests {
 
         when(jwtService.extractUsername("test-token")).thenReturn(USER_EMAIL);
         when(jwtService.isEmailVerified("test-token")).thenReturn(true);
+        when(jwtService.extractSubject("test-token")).thenReturn("uid-tester");
+        when(supabaseAdminService.isConfigured()).thenReturn(true);
     }
 
     private Product saveProduct(String barcode, ProductStatus status) {
@@ -951,5 +960,99 @@ class IntegrationTests {
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/admin/replies/" + reply.getId() + "/approve").header("Authorization", TOKEN))
                 .andExpect(status().isForbidden());
+    }
+
+    // ---- Account deletion ----
+
+    private AppUser saveOtherUser(UserRole role, String supabaseId) {
+        AppUser other = new AppUser();
+        other.setEmail("deleteme@example.com");
+        other.setPassword("supabase-managed");
+        other.setRole(role);
+        other.setSupabaseId(supabaseId);
+        return appUserRepository.save(other);
+    }
+
+    @Test
+    void sync_storesSupabaseId() throws Exception {
+        mockMvc.perform(post("/api/auth/sync").header("Authorization", TOKEN)).andExpect(status().isOk());
+        assertEquals("uid-tester", appUserRepository.findByEmail(USER_EMAIL).orElseThrow().getSupabaseId());
+    }
+
+    @Test
+    void deleteOwnAccount_removesDataAndSupabaseLogin() throws Exception {
+        AppUser user = appUserRepository.findByEmail(USER_EMAIL).orElseThrow();
+        Product p = saveProduct("990", ProductStatus.DOUBTFUL);
+        Waitlist entry = new Waitlist();
+        entry.setProduct(p);
+        entry.setUser(user);
+        waitlistRepository.save(entry);
+        DeviceToken device = new DeviceToken();
+        device.setFid("fid-del");
+        device.setUser(user);
+        deviceTokenRepository.save(device);
+
+        mockMvc.perform(delete("/api/auth/account").header("Authorization", TOKEN))
+                .andExpect(status().isOk());
+
+        verify(supabaseAdminService).deleteUser("uid-tester");
+        assertTrue(appUserRepository.findByEmail(USER_EMAIL).isEmpty());
+        assertEquals(0, waitlistRepository.count());
+        assertEquals(0, deviceTokenRepository.count());
+        assertTrue(productRepository.findById(p.getId()).isPresent());
+    }
+
+    @Test
+    void deleteOwnAccount_scholarIsRejected() throws Exception {
+        setRole(UserRole.SCHOLAR);
+        mockMvc.perform(delete("/api/auth/account").header("Authorization", TOKEN))
+                .andExpect(status().isBadRequest());
+        verify(supabaseAdminService, never()).deleteUser(anyString());
+        assertTrue(appUserRepository.findByEmail(USER_EMAIL).isPresent());
+    }
+
+    @Test
+    void deleteOwnAccount_supabaseFailure_deletesNothing() throws Exception {
+        doThrow(new RuntimeException("down")).when(supabaseAdminService).deleteUser("uid-tester");
+        mockMvc.perform(delete("/api/auth/account").header("Authorization", TOKEN))
+                .andExpect(status().isBadGateway());
+        assertTrue(appUserRepository.findByEmail(USER_EMAIL).isPresent());
+    }
+
+    @Test
+    void adminDeletesScholar_keepsVerdictHistoryWithoutPerson() throws Exception {
+        setRole(UserRole.ADMIN);
+        AppUser scholar = saveOtherUser(UserRole.SCHOLAR, "uid-scholar");
+        Product p = saveProduct("991", ProductStatus.HALAL);
+        VerdictHistory h = new VerdictHistory();
+        h.setProduct(p);
+        h.setChangedBy(scholar);
+        h.setPreviousStatus(ProductStatus.DOUBTFUL);
+        h.setNewStatus(ProductStatus.HALAL);
+        verdictHistoryRepository.save(h);
+
+        mockMvc.perform(delete("/api/admin/users/deleteme@example.com").header("Authorization", TOKEN))
+                .andExpect(status().isOk());
+
+        verify(supabaseAdminService).deleteUser("uid-scholar");
+        assertTrue(appUserRepository.findByEmail("deleteme@example.com").isEmpty());
+        List<VerdictHistory> history = verdictHistoryRepository.findByProductOrderByChangedAtDesc(p);
+        assertEquals(1, history.size());
+        assertNull(history.get(0).getChangedBy());
+    }
+
+    @Test
+    void adminCannotDeleteAdminOrSelf_andScholarCannotDeleteOthers() throws Exception {
+        saveOtherUser(UserRole.ADMIN, "uid-admin2");
+        setRole(UserRole.SCHOLAR);
+        mockMvc.perform(delete("/api/admin/users/deleteme@example.com").header("Authorization", TOKEN))
+                .andExpect(status().isForbidden());
+
+        setRole(UserRole.ADMIN);
+        mockMvc.perform(delete("/api/admin/users/deleteme@example.com").header("Authorization", TOKEN))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(delete("/api/admin/users/" + USER_EMAIL).header("Authorization", TOKEN))
+                .andExpect(status().isBadRequest());
+        verify(supabaseAdminService, never()).deleteUser(anyString());
     }
 }
