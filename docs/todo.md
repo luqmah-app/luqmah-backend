@@ -3,12 +3,7 @@
 Update this file when an item is done, decided, or blocked.
 
 ## Waiting on Adham
-- Account deletion (backend done 2026-11-10):
-  - Set SUPABASE_SERVICE_ROLE_KEY on Render (Supabase: Project Settings > API Keys > secret /
-    service_role key). Server only, never in the app or website.
-  - Tell Idris: add a "Delete account" button that shows a confirmation, calls
-    `DELETE /api/auth/account`, then signs out and returns to the start screen.
-- Decide hosting for website + backend + AI service:
+- Pick hosting and set up website + backend + AI service:
   - Free: keep backend + AI on Render free, website on Render free or Vercel Hobby. Free services
     sleep, so the first request is slow.
   - Vercel Hobby only deploys private-repo commits made by the repo owner. Fix: make the repo
@@ -18,6 +13,9 @@ Update this file when an item is done, decided, or blocked.
     AWS Lightsail 4 GB $24/mo (new accounts get up to $200 credits for 6 months). Pick a US
     location. Prices checked 2026-11-08 from third-party pages; verify before buying.
   - Leaning: stay free until launch is close, then a US 2-core monthly VPS.
+  - Then set up all three (website, backend, AI service) with all their env vars: backend list in
+    CLAUDE.md (includes the new SUPABASE_SERVICE_ROLE_KEY, needed for account deletion), website
+    and AI service in their READMEs.
 - Set OUTREACH_AUTO_SEND=true on Render when ready for real outreach emails (manual-contact first
   sends and 3-month re-asks stay off until then)
 
