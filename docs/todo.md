@@ -3,8 +3,16 @@
 Update this file when an item is done, decided, or blocked.
 
 ## Waiting on Adham (in this order)
-- Set up Luqmah as its own organization/company: a Luqmah GitHub org, social media accounts, and
-  a LinkedIn page.
+- Set up Luqmah as its own organization/company (sign up with admin@luqmah.app):
+  - GitHub org: created 2026-11-10, team invited. Finish setting it up (profile picture,
+    description, website link, member roles).
+  - Claim social handles (same name everywhere, e.g. @luqmahapp; admin@luqmah.app; 2FA on):
+    - Use: Instagram, TikTok, X, LinkedIn (company page below)
+    - Claim now, use later: YouTube, Facebook page, Threads, WhatsApp Channel
+    - Optional: Snapchat, Reddit
+  - LinkedIn company page (from a personal profile; add a second admin).
+  - Later: legal entity (nonprofit or LLC, ask a lawyer/accountant); needed to publish on the app
+    stores as "Luqmah".
 - Move the repos (backend, AI service, website) into the Luqmah GitHub org. After moving, reconnect
   the hosts' deploys to the new repo paths (Vercel's free plan can't deploy from an org repo).
 - Pick hosting and set up website + backend + AI service:
