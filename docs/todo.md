@@ -8,7 +8,6 @@ Update this file when an item is done, decided, or blocked.
     service_role key). Server only, never in the app or website.
   - Tell Idris: add a "Delete account" button that shows a confirmation, calls
     `DELETE /api/auth/account`, then signs out and returns to the start screen.
-  - Update the website privacy page: account deletion is in the app, not by email.
 - Decide hosting for website + backend + AI service:
   - Free: keep backend + AI on Render free, website on Render free or Vercel Hobby. Free services
     sleep, so the first request is slow.
@@ -22,10 +21,16 @@ Update this file when an item is done, decided, or blocked.
 - Set OUTREACH_AUTO_SEND=true on Render when ready for real outreach emails (manual-contact first
   sends and 3-month re-asks stay off until then)
 
+## Waiting on volunteers
+- UI/UX designer for the app and website (volunteer post written 2026-11-10)
+- Logo and branding designer: logo plus brand kit (colors, fonts, usage rules) (volunteer post written 2026-11-10)
+
 ## After backend complete, before launch
 - Website (`luqmah-web`): built and merged 2026-11-08. Before launch: set CONTACT_EMAIL in
   `src/lib/site.ts`, pick a domain and host, add it to FRONTEND_URL on Render and the Supabase
   redirect list (see its README). Click through the signed-in admin pages once.
+  Privacy page must say accounts are deleted in the app, not by email (do it with the redesign,
+  once Idris's delete button is live).
 - Backend: make reply approve/reject transactional (lock or conditional update on PENDING), and
   add a cooldown on manufacturer email resend
 
