@@ -4,13 +4,19 @@ Update this file when an item is done, decided, or blocked.
 
 ## Waiting on Adham (in this order)
 - Set up Luqmah as its own organization/company (sign up with admin@luqmah.app):
-  - GitHub org: created 2026-11-10, team invited. Finish setting it up (profile picture,
-    description, website link, member roles).
-  - Claim social handles (same name everywhere, e.g. @luqmahapp; admin@luqmah.app; 2FA on):
-    - Instagram, TikTok, X: created 2026-11-10. Set up the profiles (picture, bio, website link).
-    - Claim now, use later: YouTube, Facebook page, Threads, WhatsApp Channel
-    - Optional: Snapchat, Reddit
-  - LinkedIn company page (from a personal profile; add a second admin).
+  - Accounts are created but NOT set up yet. Set up each one (profile picture, bio/description,
+    website link, second admin where possible, 2FA on):
+    - GitHub org (also member roles)
+    - Instagram
+    - TikTok
+    - X
+    - YouTube
+    - Threads
+    - Snapchat
+    - WhatsApp Channel
+    - LinkedIn company page
+  - Still to create: Facebook page (waiting on Facebook verifying Adham's personal account).
+    Reddit: account made 2026-11-11, auto-suspended; appeal sent, waiting on Reddit.
   - Later: legal entity (nonprofit or LLC, ask a lawyer/accountant); needed to publish on the app
     stores as "Luqmah".
 - Move the repos (backend, AI service, website) into the Luqmah GitHub org. After moving, reconnect
