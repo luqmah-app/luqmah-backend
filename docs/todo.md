@@ -7,7 +7,7 @@ Update this file when an item is done, decided, or blocked.
   - GitHub org: created 2026-11-10, team invited. Finish setting it up (profile picture,
     description, website link, member roles).
   - Claim social handles (same name everywhere, e.g. @luqmahapp; admin@luqmah.app; 2FA on):
-    - Use: Instagram, TikTok, X, LinkedIn (company page below)
+    - Instagram, TikTok, X: created 2026-11-10. Set up the profiles (picture, bio, website link).
     - Claim now, use later: YouTube, Facebook page, Threads, WhatsApp Channel
     - Optional: Snapchat, Reddit
   - LinkedIn company page (from a personal profile; add a second admin).
