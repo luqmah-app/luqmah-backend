@@ -1,5 +1,5 @@
 # Runs the backend, AI service and website on one server, behind Caddy (HTTPS).
-# Expects the three repos side by side, e.g. /opt/luqmah/{HalalSnap-Backend,HalalSnap-AI,luqmah-web}.
+# Expects the three repos side by side, e.g. /opt/luqmah/{luqmah-backend,luqmah-ai,luqmah-web}.
 # Secrets live in deploy/.env on the server (copy .env.example), never in git.
 # Start or update everything: docker compose up -d --build   (run from this folder)
 
@@ -16,7 +16,7 @@ services:
       - ai
 
   ai:
-    build: ../../HalalSnap-AI
+    build: ../../luqmah-ai
     restart: unless-stopped
     environment:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
