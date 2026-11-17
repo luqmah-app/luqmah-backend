@@ -1,0 +1,51 @@
+# Runs the backend, AI service and website on one server, behind Caddy (HTTPS).
+# Expects the three repos side by side, e.g. /opt/luqmah/{HalalSnap-Backend,HalalSnap-AI,luqmah-web}.
+# Secrets live in deploy/.env on the server (copy .env.example), never in git.
+# Start or update everything: docker compose up -d --build   (run from this folder)
+
+services:
+  backend:
+    build: ..
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      AI_SERVICE_URL: http://ai:8000
+      # keep the JVM inside the VPS's memory budget
+      JAVA_TOOL_OPTIONS: -Xmx768m
+    depends_on:
+      - ai
+
+  ai:
+    build: ../../HalalSnap-AI
+    restart: unless-stopped
+    environment:
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY}
+      AI_SERVICE_KEY: ${AI_SERVICE_KEY}
+
+  web:
+    build:
+      context: ../../luqmah-web
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: ${NEXT_PUBLIC_SUPABASE_URL}
+        NEXT_PUBLIC_SUPABASE_ANON_KEY: ${NEXT_PUBLIC_SUPABASE_ANON_KEY}
+        NEXT_PUBLIC_API_BASE_URL: https://api.luqmah.app
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - backend
+      - web
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,15 @@
+# Caddy gets and renews the HTTPS certificates automatically.
+# It ignores X-Forwarded-For sent by clients and sets the real client IP, which the
+# backend's rate limiter reads.
+
+luqmah.app {
+	reverse_proxy web:3000
+}
+
+www.luqmah.app {
+	redir https://luqmah.app{uri} permanent
+}
+
+api.luqmah.app {
+	reverse_proxy backend:8080
+}
