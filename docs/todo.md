@@ -24,7 +24,7 @@ Update this file when an item is done, decided, or blocked.
   - Resend: change the inbound webhook URL to https://api.luqmah.app/api/emails/inbound.
   - Supabase Auth: set Site URL to https://luqmah.app and add
     https://luqmah.app/admin/reset-password to the redirect URLs.
-  - Tell Idris: the app's API base URL is now https://api.luqmah.app.
+  - Idris told 2026-11-16 to switch the app to https://api.luqmah.app; waiting on his build.
   - Then shut down the Render services, and archive the old repos (Muslims-Who-Code
     HalalSnap-Backend / HalalSnap-AI, luqmahsalimah/luqmah-web).
   - Later: auto-deploy on push (today: git pull on the server, then docker compose up -d --build).
