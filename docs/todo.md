@@ -31,9 +31,12 @@ Update this file when an item is done, decided, or blocked.
 - Set OUTREACH_AUTO_SEND=true in deploy/.env on the server when ready for real outreach emails (manual-contact first
   sends and 3-month re-asks stay off until then)
 
-## Waiting on volunteers
-- UI/UX designer for the app and website (volunteer post written 2026-11-10)
-- Logo and branding designer: logo plus brand kit (colors, fonts, usage rules) (volunteer post written 2026-11-10)
+## Rebrand (design handoff received 2026-11-17: logo, brand kit, all screens)
+- Website + admin pages: rebuilt with the new brand (merged 2026-11-18). Update the server:
+  `cd /opt/luqmah/luqmah-web && git pull && cd /opt/luqmah/luqmah-backend/deploy && docker compose up -d --build web`.
+  Then click through the signed-in admin pages once. Placeholders left: App Store / Google Play
+  links, Donate, Terms of use, Contact, scholar names on How verdicts work.
+- Mobile app: Idris has the handoff folder (icons, tokens, screens).
 
 ## After backend complete, before launch
 - Website (`luqmah-web`): set CONTACT_EMAIL in `src/lib/site.ts`, then click through the
