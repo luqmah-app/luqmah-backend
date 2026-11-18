@@ -32,9 +32,8 @@ Update this file when an item is done, decided, or blocked.
   sends and 3-month re-asks stay off until then)
 
 ## Rebrand (design handoff received 2026-11-17: logo, brand kit, all screens)
-- Website + admin pages: rebuilt with the new brand (merged 2026-11-18). Update the server:
-  `cd /opt/luqmah/luqmah-web && git pull && cd /opt/luqmah/luqmah-backend/deploy && docker compose up -d --build web`.
-  Then click through the signed-in admin pages once. Placeholders left: App Store / Google Play
+- Website + admin pages: rebuilt with the new brand, live on https://luqmah.app since 2026-11-18.
+  Click through the signed-in admin pages once. Placeholders left: App Store / Google Play
   links, Donate, Terms of use, Contact, scholar names on How verdicts work.
 - Mobile app: Idris has the handoff folder (icons, tokens, screens).
 
