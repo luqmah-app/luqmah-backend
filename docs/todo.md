@@ -8,7 +8,7 @@ Update this file when an item is done, decided, or blocked.
   - Resend inbound webhook: moved to https://api.luqmah.app/api/emails/inbound (new signing secret on the server), done 2026-11-19.
   - Supabase Auth: Site URL https://luqmah.app, redirect https://luqmah.app/admin/reset-password,
     done 2026-11-19.
-  - Later: auto-deploy on push (today: git pull on the server, then docker compose up -d --build).
+  - Auto-deploy on push to main: GitHub Actions (tests, then SSH to deploy/deploy.sh), live 2026-11-19.
 - Set OUTREACH_AUTO_SEND=true in deploy/.env on the server when ready for real outreach emails (manual-contact first
   sends and 3-month re-asks stay off until then)
 - Later: register Luqmah as a legal entity (nonprofit or LLC; ask a lawyer/accountant). Needed to
@@ -20,7 +20,6 @@ Update this file when an item is done, decided, or blocked.
   admin pages checked logged in 2026-11-19. Store buttons replaced by "coming soon"; Donate and
   scholar names removed (2026-11-19). Terms of use page drafted and contact set to
   support@luqmah.app (2026-11-19; Zoho alias of admin@, tested).
-- Before the app stores: have the terms of use and privacy policy reviewed by someone qualified.
 
 ## After backend complete, before launch
 - Branded emails for everything we send (no Supabase name or address anywhere):
