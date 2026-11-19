@@ -23,7 +23,12 @@ by the backend. The database stays on Supabase; email stays on Resend.
 
 ## Updating
 
-Pull the repo that changed, then rebuild from `luqmah-backend/deploy`:
+Automatic: every push to `main` runs the tests (backend, website) and then a GitHub Actions job
+that SSHes to the server and runs `deploy/deploy.sh <backend|ai|web>`. The deploy key in
+`~/.ssh/authorized_keys` is locked to that script (`command="...",restrict`). The workflows read
+three secrets from the `luqmah-app` org: `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`, `DEPLOY_HOST`.
+
+Manual (same thing by hand): pull the repo that changed, then rebuild from `luqmah-backend/deploy`:
 
 ```
 git -C /opt/luqmah/<repo> pull
