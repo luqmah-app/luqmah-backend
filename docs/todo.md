@@ -38,3 +38,8 @@ Update this file when an item is done, decided, or blocked.
 ## Maybe someday
 - Boycott list (separate field, never blended into halal status)
 - Meat/barcode-stamp traceability
+- Halal alternatives: when a scan comes back Doubtful or Haram, show a tab of verified Halal
+  products of the same kind, so shoppers have an option on the spot instead of waiting or giving
+  up. Example from Adham: Kraft Singles American cheese -> Sargento Natural American Cheese slices.
+  To decide: what counts as "verified" (Halal by our list, or confirmed by the manufacturer /
+  certified), and how products are matched as the same kind (e.g. Open Food Facts categories).
