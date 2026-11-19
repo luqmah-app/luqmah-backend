@@ -23,6 +23,15 @@ Update this file when an item is done, decided, or blocked.
   privacy policy reviewed by someone qualified before the app stores.
 
 ## After backend complete, before launch
+- Branded emails for everything we send (no Supabase name or address anywhere):
+  - Supabase auth emails (confirm sign-up, reset password, change email, magic link, invite):
+    Supabase Auth > SMTP through Resend from a luqmah.app address (e.g. noreply@luqmah.app), and
+    Luqmah-styled HTML templates. Their links still point at <project>.supabase.co; to hide that,
+    link to luqmah.app (token_hash) with a small confirm route on the site, or use Supabase's paid
+    custom domain. Decide which.
+  - Backend emails via Resend, currently plain text: waitlist verdict updates to users,
+    manufacturer outreach, and admin alerts (no-reply). Move to Luqmah-styled HTML (with a
+    plain-text version).
 - Backend: make reply approve/reject transactional (lock or conditional update on PENDING), and
   add a cooldown on manufacturer email resend
 
