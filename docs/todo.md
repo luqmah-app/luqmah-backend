@@ -17,8 +17,9 @@ Update this file when an item is done, decided, or blocked.
 
 ## Rebrand (design handoff received 2026-11-17: logo, brand kit, all screens)
 - Website + admin pages: rebuilt with the new brand, live on https://luqmah.app since 2026-11-18;
-  admin pages checked logged in 2026-11-19. Placeholders left: App Store / Google Play
-  links, Donate, Terms of use, Contact, scholar names on How verdicts work.
+  admin pages checked logged in 2026-11-19. Store buttons replaced by "coming soon"; Donate and
+  scholar names removed (2026-11-19). Still to decide: Terms of use and Contact (footer links are
+  placeholders).
 
 ## After backend complete, before launch
 - Website (`luqmah-web`): set CONTACT_EMAIL in `src/lib/site.ts`, then click through the
