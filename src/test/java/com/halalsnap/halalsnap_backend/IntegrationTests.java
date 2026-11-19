@@ -633,7 +633,7 @@ class IntegrationTests {
         assertFalse(after.isReVerifying());
         assertEquals(1, waitlistRepository.findAllByProduct(after).size());
         assertTrue(verdictHistoryRepository.findByProductOrderByChangedAtDesc(after).isEmpty());
-        verify(emailService, never()).sendEmail(anyString(), anyString(), anyString());
+        verify(emailService, never()).sendEmail(anyString(), anyString(), anyString(), anyString(), any());
     }
 
     @Test
@@ -865,7 +865,8 @@ class IntegrationTests {
 
         Product after = productRepository.findById(bread.getId()).orElseThrow();
         assertEquals(ProductStatus.HALAL, after.getStatus());
-        verify(emailService).sendEmail(eq(USER_EMAIL), contains("Test Product 961"), contains("HALAL"));
+        verify(emailService).sendEmail(eq(USER_EMAIL), contains("Test Product 961"), contains("HALAL"),
+                contains(">Halal<"), any());
         assertTrue(waitlistRepository.findAllByProduct(after).isEmpty());
         List<VerdictHistory> history = verdictHistoryRepository.findByProductOrderByChangedAtDesc(after);
         assertEquals(1, history.size());
@@ -918,7 +919,7 @@ class IntegrationTests {
 
         productScheduler.checkExpiredProducts();
 
-        verify(emailService, never()).sendEmail(anyString(), anyString(), anyString());
+        verify(emailService, never()).sendEmail(anyString(), anyString(), anyString(), anyString(), any());
         assertTrue(verdictHistoryRepository.findByProductOrderByChangedAtDesc(candy).isEmpty());
     }
 

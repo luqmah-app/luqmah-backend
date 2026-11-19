@@ -33,16 +33,13 @@ public class EmailService {
         return sendEmail(toEmail, subject, body, null);
     }
 
+    /** Sends the plain text plus the same text in the branded HTML layout. */
     public boolean sendEmail(String toEmail, String subject, String body, String replyToEmail) {
-        Map<String, Object> payload = new HashMap<>();
-        payload.put("from", fromEmail);
-        payload.put("to", List.of(toEmail));
-        payload.put("subject", subject);
-        payload.put("text", body);
-        if (replyToEmail != null) {
-            payload.put("reply_to", replyToEmail);
-        }
+        return sendEmail(toEmail, subject, body, EmailLayout.fromText(body), replyToEmail);
+    }
 
+    public boolean sendEmail(String toEmail, String subject, String text, String html, String replyToEmail) {
+        Map<String, Object> payload = buildPayload(toEmail, subject, text, html, replyToEmail);
         try {
             restClient.post()
                     .uri(resendApiUrl + "/emails")
@@ -55,6 +52,21 @@ public class EmailService {
             log.error("Email sending failed: {}", e.getMessage());
             return false;
         }
+    }
+
+    Map<String, Object> buildPayload(String toEmail, String subject, String text, String html, String replyToEmail) {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("from", fromEmail);
+        payload.put("to", List.of(toEmail));
+        payload.put("subject", subject);
+        payload.put("text", text);
+        if (html != null) {
+            payload.put("html", html);
+        }
+        if (replyToEmail != null) {
+            payload.put("reply_to", replyToEmail);
+        }
+        return payload;
     }
 
     // Local part carries the product id back through Resend's Inbound webhook.

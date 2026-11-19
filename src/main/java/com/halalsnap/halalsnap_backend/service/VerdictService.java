@@ -152,7 +152,8 @@ public class VerdictService {
 
             String subject = "Luqmah: Verdict update for " + product.getName();
             String body = "The verdict for " + product.getName() + " has been updated to " + newStatus + ".";
-            emailService.sendEmail(waitingUser.getEmail(), subject, body);
+            String html = EmailLayout.verdictUpdate(product.getName(), newStatus);
+            emailService.sendEmail(waitingUser.getEmail(), subject, body, html, null);
 
             pushService.sendToUser(
                     waitingUser,

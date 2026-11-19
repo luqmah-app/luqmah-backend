@@ -144,6 +144,11 @@ Why things are the way they are. Newest decisions at the top of each section.
   The first admin is set via SQL; after that, use the role-promotion endpoint.
 
 ## Notifications
+- **Backend emails send branded HTML plus the plain text** (2026-11-19). `EmailLayout` holds the
+  one shared layout (table-based, inline styles, every dynamic value HTML-escaped). Outreach and
+  admin alerts are their plain text wrapped in the layout, so the HTML never says more than the
+  text. The waitlist email shows the verdict as a word (Halal/Doubtful/Haram/Checking), not color
+  alone. From, Reply-To and subjects are unchanged.
 - **Overrides only notify on a real change.** Setting the same verdict clears `reVerifying` but
   writes no history and keeps the waitlist.
 - **Manufacturer replies are saved once.** Each reply stores Resend's `email_id` (unique); a

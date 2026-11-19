@@ -251,7 +251,7 @@ Set a product's manufacturer email. Pass `saveForCompany` (e.g. `Ferrero`) to al
 **🔒 Auth:** Required (ADMIN or SCHOLAR)
 
 #### `POST /api/products/{productId}/send-manufacturer-email?resend=false`
-Sends the templated outreach email. Each flagged ingredient gets the exact question the scholar ruling needs (e.g. gelatin source and halal certification). `Reply-To` is `product-{id}@{INBOUND_EMAIL_DOMAIN}`, so replies come back through the inbound webhook.
+Sends the templated outreach email (plain text plus the same text in the Luqmah HTML layout). Each flagged ingredient gets the exact question the scholar ruling needs (e.g. gelatin source and halal certification). `Reply-To` is `product-{id}@{INBOUND_EMAIL_DOMAIN}`, so replies come back through the inbound webhook.
 
 Only works if the product is DOUBTFUL and has a manufacturer email. If it was already contacted, pass `resend=true` (e.g. after fixing a bad address); that restarts the 7-day no-reply clock. A resend is only allowed 7 days after the last email (`400` with the date it opens up). If the send fails, nothing is recorded and it returns `502`.
 
