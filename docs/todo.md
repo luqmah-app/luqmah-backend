@@ -19,8 +19,8 @@ Update this file when an item is done, decided, or blocked.
 - Website + admin pages: rebuilt with the new brand, live on https://luqmah.app since 2026-11-18;
   admin pages checked logged in 2026-11-19. Store buttons replaced by "coming soon"; Donate and
   scholar names removed (2026-11-19). Terms of use page drafted and contact set to
-  support@luqmah.app (2026-11-19). Create support@luqmah.app in Zoho; have the terms and
-  privacy policy reviewed by someone qualified before the app stores.
+  support@luqmah.app (2026-11-19; Zoho alias of admin@, tested).
+- Before the app stores: have the terms of use and privacy policy reviewed by someone qualified.
 
 ## After backend complete, before launch
 - Branded emails for everything we send (no Supabase name or address anywhere):
