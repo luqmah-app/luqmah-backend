@@ -672,10 +672,52 @@ class IntegrationTests {
         // second send needs resend=true
         mockMvc.perform(post("/api/products/" + ready.getId() + "/send-manufacturer-email").header("Authorization", TOKEN))
                 .andExpect(status().isBadRequest());
+        // resend is blocked for 7 days after the last email
+        mockMvc.perform(post("/api/products/" + ready.getId() + "/send-manufacturer-email").param("resend", "true")
+                        .header("Authorization", TOKEN))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("You can resend from")));
+
+        ManufacturerEmail sent = manufacturerEmailRepository.findByProductAndEmailType(ready, EmailType.OUTGOING).get(0);
+        sent.setSentAt(LocalDateTime.now().minusDays(8));
+        manufacturerEmailRepository.save(sent);
+
         mockMvc.perform(post("/api/products/" + ready.getId() + "/send-manufacturer-email").param("resend", "true")
                         .header("Authorization", TOKEN))
                 .andExpect(status().isOk());
         assertEquals(1, manufacturerEmailRepository.findByProductAndEmailType(ready, EmailType.OUTGOING).size());
+    }
+
+    @Test
+    void reviewReply_secondDecisionIsRejected() throws Exception {
+        setRole(UserRole.SCHOLAR);
+        Product p = saveProduct("995", ProductStatus.DOUBTFUL);
+        ManufacturerEmail reply = saveReply(p, ProductStatus.HALAL, ReviewStatus.PENDING);
+
+        mockMvc.perform(post("/api/admin/replies/" + reply.getId() + "/approve").header("Authorization", TOKEN))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/admin/replies/" + reply.getId() + "/approve").header("Authorization", TOKEN))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post("/api/admin/replies/" + reply.getId() + "/reject").header("Authorization", TOKEN))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(ReviewStatus.APPROVED,
+                manufacturerEmailRepository.findById(reply.getId()).orElseThrow().getReviewStatus());
+        assertEquals(1, verdictHistoryRepository.findByProductOrderByChangedAtDesc(p).size());
+    }
+
+    @Test
+    void reviewReply_rejectThenApproveIsRejected() throws Exception {
+        setRole(UserRole.SCHOLAR);
+        Product p = saveProduct("996", ProductStatus.DOUBTFUL);
+        ManufacturerEmail reply = saveReply(p, ProductStatus.HALAL, ReviewStatus.PENDING);
+
+        mockMvc.perform(post("/api/admin/replies/" + reply.getId() + "/reject").header("Authorization", TOKEN))
+                .andExpect(status().isOk());
+        mockMvc.perform(post("/api/admin/replies/" + reply.getId() + "/approve").header("Authorization", TOKEN))
+                .andExpect(status().isBadRequest());
+
+        assertEquals(ProductStatus.DOUBTFUL, productRepository.findById(p.getId()).orElseThrow().getStatus());
     }
 
     @Test

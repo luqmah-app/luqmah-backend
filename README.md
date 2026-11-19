@@ -253,7 +253,7 @@ Set a product's manufacturer email. Pass `saveForCompany` (e.g. `Ferrero`) to al
 #### `POST /api/products/{productId}/send-manufacturer-email?resend=false`
 Sends the templated outreach email. Each flagged ingredient gets the exact question the scholar ruling needs (e.g. gelatin source and halal certification). `Reply-To` is `product-{id}@{INBOUND_EMAIL_DOMAIN}`, so replies come back through the inbound webhook.
 
-Only works if the product is DOUBTFUL and has a manufacturer email. If it was already contacted, pass `resend=true` (e.g. after fixing a bad address); that restarts the 7-day no-reply clock. If the send fails, nothing is recorded and it returns `502`.
+Only works if the product is DOUBTFUL and has a manufacturer email. If it was already contacted, pass `resend=true` (e.g. after fixing a bad address); that restarts the 7-day no-reply clock. A resend is only allowed 7 days after the last email (`400` with the date it opens up). If the send fails, nothing is recorded and it returns `502`.
 
 **🔒 Auth:** Required (ADMIN or SCHOLAR)
 
@@ -289,7 +289,7 @@ All under `/api/admin`. **ADMIN only**, except where marked **ADMIN or SCHOLAR**
 | `GET /outreach/no-reply` | ADMIN | Products emailed with no reply since that email, oldest first |
 | `GET /replies/pending` | ADMIN or SCHOLAR | Manufacturer replies waiting for review, with the AI's suggestion |
 | `POST /replies/{replyId}/approve?status=&reason=` | ADMIN or SCHOLAR | Applies the reply. No `status` = take the AI suggestion; pass one to set a different verdict. Clears `reVerifying`; notifies the waitlist only if the verdict changed. |
-| `POST /replies/{replyId}/reject` | ADMIN or SCHOLAR | Dismisses the reply; the product keeps its verdict |
+| `POST /replies/{replyId}/reject` | ADMIN or SCHOLAR | Dismisses the reply; the product keeps its verdict. Approve and reject only succeed while the reply is still pending: a second decision (another reviewer or a double click) gets `400` "Reply has already been reviewed". |
 | `GET /company-contacts` | ADMIN | All saved manufacturer contacts (manual and Hunter) |
 | `PUT /company-contacts` | ADMIN | Body `{"companyName": "...", "email": "..."}`. Saves a checked (manual) contact that beats Hunter. |
 | `PATCH /users/{email}/role?role=` | ADMIN | Sets a user's role (`USER`, `ADMIN`, `SCHOLAR`) |

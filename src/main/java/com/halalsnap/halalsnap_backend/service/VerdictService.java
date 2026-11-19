@@ -9,6 +9,7 @@ import com.halalsnap.halalsnap_backend.repository.ProductRepository;
 import com.halalsnap.halalsnap_backend.repository.VerdictHistoryRepository;
 import com.halalsnap.halalsnap_backend.repository.WaitlistRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -75,6 +76,7 @@ public class VerdictService {
      * suggestion); reason falls back to the AI's reason. Clears reVerifying, records history and
      * notifies the waitlist only when the verdict actually changes.
      */
+    @Transactional
     public Product approveReply(Long replyId, ProductStatus status, String reason, String reviewerEmail) {
         ManufacturerEmail reply = pendingReply(replyId);
 
@@ -86,6 +88,9 @@ public class VerdictService {
         AppUser reviewer = appUserRepository.findByEmail(reviewerEmail)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
+        // claim the reply first; a second approve/reject racing this one gets "already reviewed"
+        claimReview(replyId, ReviewStatus.APPROVED, reviewerEmail);
+
         Product product = reply.getProduct();
         ProductStatus oldStatus = product.getStatus();
 
@@ -93,8 +98,6 @@ public class VerdictService {
         product.setVerdictReason(reason != null ? reason : reply.getSuggestedReason());
         product.setReVerifying(false);
         productRepository.save(product);
-
-        markReviewed(reply, ReviewStatus.APPROVED, reviewerEmail);
 
         if (oldStatus != finalStatus) {
             VerdictHistory history = new VerdictHistory();
@@ -111,7 +114,8 @@ public class VerdictService {
 
     /** Dismisses a reply without touching the product. */
     public void rejectReply(Long replyId, String reviewerEmail) {
-        markReviewed(pendingReply(replyId), ReviewStatus.REJECTED, reviewerEmail);
+        pendingReply(replyId);
+        claimReview(replyId, ReviewStatus.REJECTED, reviewerEmail);
     }
 
     public List<ManufacturerEmail> pendingReplies() {
@@ -129,11 +133,12 @@ public class VerdictService {
         return reply;
     }
 
-    private void markReviewed(ManufacturerEmail reply, ReviewStatus reviewStatus, String reviewerEmail) {
-        reply.setReviewStatus(reviewStatus);
-        reply.setReviewedBy(reviewerEmail);
-        reply.setReviewedAt(LocalDateTime.now());
-        manufacturerEmailRepository.save(reply);
+    private void claimReview(Long replyId, ReviewStatus decision, String reviewerEmail) {
+        int claimed = manufacturerEmailRepository.claimReview(
+                replyId, decision, reviewerEmail, LocalDateTime.now(), ReviewStatus.PENDING);
+        if (claimed == 0) {
+            throw new BadRequestException("Reply has already been reviewed");
+        }
     }
 
     /**

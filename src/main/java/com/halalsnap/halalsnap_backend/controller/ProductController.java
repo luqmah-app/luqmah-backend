@@ -22,6 +22,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -29,6 +30,8 @@ import java.util.Optional;
 @RestController
 @RequestMapping("/api/products")
 public class ProductController {
+
+    private static final Duration RESEND_COOLDOWN = Duration.ofDays(7);
 
     private final ProductService productService;
     private final ProductRepository productRepository;
@@ -159,6 +162,13 @@ public class ProductController {
         if (!previous.isEmpty() && !resend) {
             return ResponseEntity.badRequest()
                     .body("Manufacturer has already been contacted for this product. Use resend=true to send again.");
+        }
+
+        // one email per product per week, so repeated clicks can't spam a manufacturer
+        LocalDateTime lastSent = previous.isEmpty() ? null : previous.get(0).getSentAt();
+        if (lastSent != null && lastSent.isAfter(LocalDateTime.now().minus(RESEND_COOLDOWN))) {
+            return ResponseEntity.badRequest().body("Manufacturer was emailed on " + lastSent.toLocalDate()
+                    + ". You can resend from " + lastSent.plus(RESEND_COOLDOWN).toLocalDate() + ".");
         }
 
         boolean sent = productService.sendOutreach(product, product.getFlaggedIngredients(),

@@ -65,6 +65,10 @@ Why things are the way they are. Newest decisions at the top of each section.
   `reVerifying = true`.
 
 ## Manufacturer contacts and outreach
+- **Resend cooldown (Adham, 2026-11-19).** A manual resend to a product's manufacturer is allowed only
+  7 days after the last email, matching the no-reply clock, so repeated clicks can't spam anyone.
+- **One decision per reply (2026-11-19).** Approve/reject claims the reply with a conditional update
+  on `PENDING` inside the same transaction as the verdict change, so two reviewers can't both decide it.
 - **App is US-only.** Contact scoring always targets the US market. Barcode-prefix market
   detection was removed.
 - **Contact resolution:** manual (curated) emails always win. Otherwise Hunter Domain Search

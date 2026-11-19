@@ -31,8 +31,6 @@ Update this file when an item is done, decided, or blocked.
   - Backend emails via Resend, currently plain text: waitlist verdict updates to users,
     manufacturer outreach, and admin alerts (no-reply). Move to Luqmah-styled HTML (with a
     plain-text version).
-- Backend: make reply approve/reject transactional (lock or conditional update on PENDING), and
-  add a cooldown on manufacturer email resend
 
 ## Maybe someday
 - Boycott list (separate field, never blended into halal status)

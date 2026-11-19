@@ -40,6 +40,17 @@ public interface ManufacturerEmailRepository extends JpaRepository<ManufacturerE
                   @Param("expectedSentAt") LocalDateTime expectedSentAt,
                   @Param("newSentAt") LocalDateTime newSentAt);
 
+    // marks a reply reviewed only if it is still PENDING, so two reviewers (or two clicks) can't both
+    // decide it; returns 1 for the one that wins, 0 if it was already reviewed
+    @Modifying
+    @Transactional
+    @Query("update ManufacturerEmail e set e.reviewStatus = :decision, e.reviewedBy = :reviewer, e.reviewedAt = :at "
+            + "where e.id = :id and e.reviewStatus = :pending")
+    int claimReview(@Param("id") Long id,
+                    @Param("decision") ReviewStatus decision,
+                    @Param("reviewer") String reviewer,
+                    @Param("at") LocalDateTime at,
+                    @Param("pending") ReviewStatus pending);
     // replies a given person reviewed, to unlink them when their account is deleted
     List<ManufacturerEmail> findByReviewedBy(String reviewedBy);
     // replies waiting for human review, oldest first
