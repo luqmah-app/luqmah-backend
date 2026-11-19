@@ -22,10 +22,8 @@ Update this file when an item is done, decided, or blocked.
   placeholders).
 
 ## After backend complete, before launch
-- Website (`luqmah-web`): set CONTACT_EMAIL in `src/lib/site.ts`, then click through the
-  signed-in admin pages once on https://luqmah.app.
-  Privacy page must say accounts are deleted in the app, not by email (do it with the redesign,
-  once Idris's delete button is live).
+- Website (`luqmah-web`): set CONTACT_EMAIL in `src/lib/site.ts` (also fills the privacy page).
+  Privacy page now says accounts are deleted in the app (2026-11-19).
 - Backend: make reply approve/reject transactional (lock or conditional update on PENDING), and
   add a cooldown on manufacturer email resend
 
