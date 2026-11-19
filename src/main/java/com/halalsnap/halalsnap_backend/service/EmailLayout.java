@@ -63,19 +63,21 @@ public final class EmailLayout {
 
     /** Waitlist verdict update. The verdict is always shown as a word, never as color alone. */
     public static String verdictUpdate(String productName, ProductStatus status) {
+        // brand verdict colors (BRAND.md section 4): tint background with the verdict's text color
         String label;
-        String color;
+        String tint;
+        String text;
         switch (status) {
-            case HALAL -> { label = "Halal"; color = "#2E7D32"; }
-            case DOUBTFUL -> { label = "Doubtful"; color = "#B26A00"; }
-            case HARAM -> { label = "Haram"; color = "#B3261E"; }
-            default -> { label = "Checking"; color = "#6B5B53"; }
+            case HALAL -> { label = "Halal"; tint = "#E3F4EA"; text = "#14563A"; }
+            case DOUBTFUL -> { label = "Doubtful"; tint = "#FFF1CC"; text = "#6B4A00"; }
+            case HARAM -> { label = "Haram"; tint = "#FBE3EA"; text = "#7A1535"; }
+            default -> { label = "Checking"; tint = "#F3EAE1"; text = "#4E3A2E"; }
         }
         return wrap("<p style=\"margin:0 0 14px 0;\">The verdict for <strong>" + escape(productName)
                 + "</strong> has been updated.</p>"
                 + "<p style=\"margin:0 0 14px 0;\">New verdict: "
-                + "<span style=\"display:inline-block;padding:4px 12px;border-radius:999px;background-color:" + color
-                + ";color:#FFFFFF;font-weight:bold;\">" + label + "</span></p>");
+                + "<span style=\"display:inline-block;padding:4px 12px;border-radius:999px;background-color:" + tint
+                + ";color:" + text + ";font-weight:bold;\">" + label + "</span></p>");
     }
 
     public static String escape(String value) {
