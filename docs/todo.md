@@ -18,12 +18,11 @@ Update this file when an item is done, decided, or blocked.
 ## Rebrand (design handoff received 2026-11-17: logo, brand kit, all screens)
 - Website + admin pages: rebuilt with the new brand, live on https://luqmah.app since 2026-11-18;
   admin pages checked logged in 2026-11-19. Store buttons replaced by "coming soon"; Donate and
-  scholar names removed (2026-11-19). Still to decide: Terms of use and Contact (footer links are
-  placeholders).
+  scholar names removed (2026-11-19). Terms of use page drafted and contact set to
+  support@luqmah.app (2026-11-19). Create support@luqmah.app in Zoho; have the terms and
+  privacy policy reviewed by someone qualified before the app stores.
 
 ## After backend complete, before launch
-- Website (`luqmah-web`): set CONTACT_EMAIL in `src/lib/site.ts` (also fills the privacy page).
-  Privacy page now says accounts are deleted in the app (2026-11-19).
 - Backend: make reply approve/reject transactional (lock or conditional update on PENDING), and
   add a cooldown on manufacturer email resend
 
