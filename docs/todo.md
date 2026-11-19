@@ -4,17 +4,11 @@ Update this file when an item is done, decided, or blocked.
 
 ## Waiting on Adham (in this order)
 - Set up Luqmah as its own organization/company (sign up with admin@luqmah.app):
-  - Accounts are created but NOT set up yet. Set up each one (profile picture, bio/description,
-    website link, second admin where possible, 2FA on):
-    - GitHub org (also member roles)
-    - Instagram
-    - TikTok
-    - X
-    - YouTube
-    - Threads
-    - Snapchat
-    - WhatsApp Channel
-    - LinkedIn company page
+  - Accounts are created but NOT set up yet. Logo: docs/design/handoff/assets/social/avatar-1080.png
+    in the luqmah-web repo.
+    - Use now, set up fully (picture, bio, website link, second admin where possible, 2FA on):
+      GitHub org (also member roles), Instagram, TikTok, WhatsApp Channel. LinkedIn: done 2026-11-18.
+    - Claimed for later, picture + one-line bio only: X, YouTube, Threads, Snapchat.
   - Still to create: Facebook page (waiting on Facebook verifying Adham's personal account).
     Reddit: account made 2026-11-11, auto-suspended; appeal sent, waiting on Reddit.
   - Later: legal entity (nonprofit or LLC, ask a lawyer/accountant); needed to publish on the app
