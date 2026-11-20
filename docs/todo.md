@@ -22,15 +22,8 @@ Update this file when an item is done, decided, or blocked.
   support@luqmah.app (2026-11-19; Zoho alias of admin@, tested).
 
 ## After backend complete, before launch
-- Branded emails for everything we send (no Supabase name or address anywhere):
-  - Supabase auth emails (confirm sign-up, reset password, change email, magic link, invite):
-    Supabase Auth > SMTP through Resend from a luqmah.app address (e.g. noreply@luqmah.app), and
-    Luqmah-styled HTML templates. Their links still point at <project>.supabase.co; to hide that,
-    link to luqmah.app (token_hash) with a small confirm route on the site, or use Supabase's paid
-    custom domain. Decide which.
-  - Backend emails via Resend (waitlist verdict updates, manufacturer outreach, admin no-reply
-    alerts): Luqmah-styled HTML plus plain text, on branch `branded-emails` (2026-11-19). Not
-    merged yet; check how one renders in Gmail and Outlook after deploy.
+- Branded emails: done 2026-11-19 (all 6 Supabase templates live, password reset tested).
+  Left: test the sign-up email once the app can create accounts.
 
 ## Maybe someday
 - Boycott list (separate field, never blended into halal status)
