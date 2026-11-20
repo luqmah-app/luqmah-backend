@@ -6,7 +6,7 @@ import org.springframework.web.client.RestClient;
 
 /**
  * Calls the Supabase Auth admin API. Needs the secret service_role key, which must only ever live on the
- * server (Render), never in the app or the website.
+ * server (deploy/.env), never in the app or the website.
  */
 @Service
 public class SupabaseAdminService {

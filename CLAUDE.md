@@ -5,7 +5,8 @@ ingredient rules table (HALAL / DOUBTFUL / HARAM) -> optional manufacturer outre
 verdict from manufacturer replies -> ADMIN or SCHOLAR approves it.
 
 ## Stack
-- Spring Boot 4.0.6, Java 17, Maven wrapper, Docker. Deployed on Render (push to main auto-deploys).
+- Spring Boot 4.0.6, Java 17, Maven wrapper, Docker. Deployed on an OVH VPS with Docker Compose + Caddy
+  (push to main runs tests, then auto-deploys; see deploy/README.md).
 - Supabase: Postgres + Auth (JWTs verified via JWKS, issuer + audience checked).
 - Python FastAPI AI service (separate repo `halalsnap-ai`). Only `/parse-reply` is used.
 - Resend for email (outbound from noreply@reply.luqmah.app, inbound webhook on reply.luqmah.app).
@@ -38,8 +39,7 @@ verdict from manufacturer replies -> ADMIN or SCHOLAR approves it.
 - Run locally: IntelliJ run config (env vars set there).
 - Tests: `.\mvnw.cmd test` (Windows) / `./mvnw test` (Mac). Uses H2 with the "test" profile.
 - If tests fail with `EndPosTable` compiler error: IntelliJ -> Build -> Rebuild Project (stale cache).
-- Deploy: push to main. Render's Docker build compiles tests even with -DskipTests, so a broken
-  test file breaks the deploy.
+- Deploy: push to main. GitHub Actions runs the tests first, so a broken test blocks the deploy.
 
 ## Gotchas
 - `ddl-auto=update` will NOT: add a NOT NULL column to a table with rows, update enum CHECK
@@ -50,9 +50,9 @@ verdict from manufacturer replies -> ADMIN or SCHOLAR approves it.
   the live DB AND the same change in `src/main/resources/mashbuh_seed.json`.
 - Deleting products: delete child rows first (product_flagged_ingredients, product_disclaimers,
   scan_history, waitlist, verdict_history, manufacturer_emails).
-- Render is behind Cloudflare: real client IP comes from X-Forwarded-For.
+- Caddy sits in front of the backend: real client IP comes from X-Forwarded-For.
 
-## Env var names (values live in Render / IntelliJ, never in the repo)
+## Env var names (values live in deploy/.env on the server / IntelliJ, never in the repo)
 RESEND_API_KEY, RESEND_FROM_EMAIL, RESEND_WEBHOOK_SECRET, INBOUND_EMAIL_DOMAIN, AI_SERVICE_URL,
 HUNTER_API_KEY, FIREBASE_SERVICE_ACCOUNT_JSON, OUTREACH_AUTO_SEND, OUTREACH_MIN_SCORE,
 ADMIN_ALERT_EMAIL, API_DOCS_ENABLED (Swagger, off by default), AI_SERVICE_KEY (shared secret with

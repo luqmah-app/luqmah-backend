@@ -46,7 +46,7 @@
 **Problem:** `RateLimitFilter`'s bucket map is an in-memory `Map` local to a single JVM instance, keyed by IP, and never evicted.
 **Why it happened:** correct and sufficient for a single local/dev instance, which is all that's existed so far.
 **Impact:** the moment this runs behind a load balancer with 2+ instances, each instance enforces its own independent limit, so the *effective* rate limit becomes `N × configured limit` — and the unbounded map means memory grows slowly forever under many distinct client IPs.
-**Resolution:** `OPEN` by choice — fine for one Render instance. The memory growth is handled by clearing the buckets every midnight. Before running 2+ instances, move to a shared store (e.g. Redis-backed Bucket4j) or push rate limiting to an API gateway layer.
+**Resolution:** `OPEN` by choice — fine for one server instance. The memory growth is handled by clearing the buckets every midnight. Before running 2+ instances, move to a shared store (e.g. Redis-backed Bucket4j) or push rate limiting to an API gateway layer.
 
 ---
 

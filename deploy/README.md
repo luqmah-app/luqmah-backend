@@ -18,7 +18,7 @@ by the backend. The database stays on Supabase; email stays on Resend.
 1. Ubuntu 26.04 with Docker installed, firewall allowing only OpenSSH, 80 and 443.
 2. DNS: A records for `luqmah.app`, `www.luqmah.app` and `api.luqmah.app` point to the server IP.
 3. Clone the three repos from the `luqmah-app` GitHub org into `/opt/luqmah/` (read-only deploy keys).
-4. `cp deploy/.env.example deploy/.env` and fill in the values (same as on Render).
+4. `cp deploy/.env.example deploy/.env` and fill in the values.
 5. From `luqmah-backend/deploy`: `docker compose up -d --build`.
 
 ## Updating

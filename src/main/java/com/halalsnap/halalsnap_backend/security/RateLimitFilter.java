@@ -92,7 +92,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
     }
 
     /**
-     * Real client IP. Behind a proxy (Cloudflare/Render), getRemoteAddr() is the proxy,
+     * Real client IP. Behind a proxy (Caddy on the server), getRemoteAddr() is the proxy,
      * so use the first IP in X-Forwarded-For when present.
      */
     private String clientIp(HttpServletRequest request) {

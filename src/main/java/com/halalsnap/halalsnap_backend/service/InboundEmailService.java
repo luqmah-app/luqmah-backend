@@ -49,7 +49,7 @@ public class InboundEmailService {
     @Value("${ai.service.url}")
     private String aiServiceUrl;
 
-    // shared secret the AI service requires; the same value is set on both Render services
+    // shared secret the AI service requires; the same value is set on the backend and the AI service
     @Value("${AI_SERVICE_KEY:}")
     private String aiServiceKey;
 

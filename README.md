@@ -2,11 +2,11 @@
 
 Spring Boot REST API for **Luqmah** (لقمة) — a halal food ingredient scanner. Scan verdicts come from a scholar-curated ingredient rules table; AI is used only to *suggest* a verdict from manufacturer email replies, which a human then reviews.
 
-> **Naming note:** The app is branded **Luqmah**. Technical identifiers (the GitHub repo `HalalSnap-Backend`, the Java package `com.halalsnap.*`, and the service/URL names) still use the original `halalsnap` name — renaming those is a separate migration and isn't required for anything to work. Where you see `halalsnap` in code, paths, or repo names, that's expected.
+> **Naming note:** The app is branded **Luqmah**. Technical identifiers (the Java package `com.halalsnap.*` and some local folder names) still use the original `halalsnap` name — renaming those is a separate migration and isn't required for anything to work. Where you see `halalsnap` in code or paths, that's expected.
 
-**Production base URL:** `https://luqmah-backend.onrender.com`
+**Production base URL:** `https://api.luqmah.app`
 
-> ⚠️ Hosted on Render — if the instance type spins down after inactivity, the first request after an idle period can take 30–50 seconds to respond (a "cold start"). An UptimeRobot monitor pings `/api/health` every 5 minutes to keep it warm.
+Hosted on an OVH VPS with Docker Compose and Caddy, next to the AI service and the website. Every push to `main` runs the tests and redeploys. Server setup: [`deploy/README.md`](deploy/README.md).
 
 Why things are the way they are: [`docs/decisions.md`](docs/decisions.md). Current work and who it's blocked on: [`docs/todo.md`](docs/todo.md).
 
@@ -38,7 +38,7 @@ AI (the separate `luqmah-ai` service) is used for **one thing only**: reading ma
 - Resend (email — outbound sending **and** inbound receiving)
 - Hunter (manufacturer email lookup)
 - Firebase Admin SDK (push notifications; off until configured)
-- Deployed on Render (Docker)
+- Deployed on an OVH VPS (Docker Compose + Caddy)
 
 ---
 
@@ -57,8 +57,8 @@ AI (the separate `luqmah-ai` service) is used for **one thing only**: reading ma
 ### 1. Clone the repo
 
 ```bash
-git clone git@github.com:Muslims-Who-Code/HalalSnap-Backend.git
-cd HalalSnap-Backend
+git clone git@github.com:luqmah-app/luqmah-backend.git
+cd luqmah-backend
 ```
 
 ### 2. Set environment variables
@@ -72,7 +72,7 @@ cd HalalSnap-Backend
 | `RESEND_FROM_EMAIL` | Verified Resend sender address, e.g. `noreply@reply.luqmah.app` |
 | `RESEND_WEBHOOK_SECRET` | Signing secret (`whsec_...`) for Resend's inbound webhook — verifies `POST /api/emails/inbound` really came from Resend |
 | `INBOUND_EMAIL_DOMAIN` | Domain manufacturer replies route through, e.g. `reply.luqmah.app`. Defaults to `reply.localhost`. |
-| `AI_SERVICE_URL` | Base URL of the AI service. Defaults to `http://localhost:8000`. In production: `https://luqmah-ai.onrender.com`. Only used for manufacturer replies. |
+| `AI_SERVICE_URL` | Base URL of the AI service. Defaults to `http://localhost:8000`. In production: `http://ai:8000` (set in `deploy/docker-compose.yml`). Only used for manufacturer replies. |
 | `AI_SERVICE_KEY` | Shared secret sent to the AI service as `X-Service-Key`. Must match the AI service's `AI_SERVICE_KEY`, or replies get no AI suggestion. |
 | `HUNTER_API_KEY` | Hunter API key for manufacturer email lookup. Unset = no lookups. |
 | `OUTREACH_MIN_SCORE` | Minimum score for a Hunter email to be saved. Defaults to `50`. |
@@ -140,7 +140,7 @@ Two limits are applied by `RateLimitFilter` (in-memory Bucket4j buckets):
 1. **General brake** — 30 requests/minute per client IP, across all endpoints. Returns `429 "Too many requests - please slow down"`.
 2. **Guest scan cap** — 10 scans/day on `/api/products/scan/**` for requests **without a valid login token**. A made-up `Authorization` header still counts as a guest. Guests must send an `X-Device-Id` header (`400 "X-Device-Id header required"` otherwise); the cap is per device id. Returns `429 "Daily scan limit reached. Sign in for unlimited scans."`.
 
-The client IP comes from the first entry in `X-Forwarded-For` (Render sits behind Cloudflare), falling back to the connection address.
+The client IP comes from the first entry in `X-Forwarded-For` (set by Caddy on the server), falling back to the connection address.
 
 > Buckets are in-memory and cleared every midnight (server time), so the guest cap is "10 per calendar day" and counts reset on restart. Fine for a single instance; move to a shared store at scale.
 
@@ -411,7 +411,7 @@ Deleting a product: delete child rows first (`product_flagged_ingredients`, `pro
 
 ## 📱 Notes for Client Developers (Mobile / Web)
 
-- **Base URL:** `https://luqmah-backend.onrender.com` (production) or `http://localhost:8080` (local)
+- **Base URL:** `https://api.luqmah.app` (production) or `http://localhost:8080` (local)
 - **Auth:** sign in through Supabase directly, call `POST /api/auth/sync`, then send the Supabase JWT as `Authorization: Bearer <token>`. A `401` from sync means log in again.
 - **Guests:** send a stable per-install UUID as `X-Device-Id` on every request. Guests get 10 scans/day; signed-in users are unlimited.
 - **Verdict screen:** show `status`, `verdictReason`, `flaggedIngredients`, every entry in `disclaimers`, and a "re-checking" label when `reVerifying` is true.
