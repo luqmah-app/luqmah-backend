@@ -22,8 +22,9 @@ Update this file when an item is done, decided, or blocked.
   support@luqmah.app (2026-11-19; Zoho alias of admin@, tested).
 
 ## After backend complete, before launch
-- Branded emails: done 2026-11-19 (all 6 Supabase templates live, password reset tested).
-  Left: test the sign-up email once the app can create accounts.
+- Branded emails: done 2026-11-19 (all 6 Supabase templates live; password reset and sign-up
+  confirmation tested). "Confirm email" is on in Supabase, so the app needs a "check your email"
+  screen after sign-up (signUp returns no session until confirmed).
 
 ## Maybe someday
 - Boycott list (separate field, never blended into halal status)
