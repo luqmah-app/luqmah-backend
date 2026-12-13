@@ -8,7 +8,7 @@ verdict from manufacturer replies -> ADMIN or SCHOLAR approves it.
 - Spring Boot 4.0.6, Java 17, Maven wrapper, Docker. Deployed on an OVH VPS with Docker Compose + Caddy
   (push to main runs tests, then auto-deploys; see deploy/README.md).
 - Supabase: Postgres + Auth (JWTs verified via JWKS, issuer + audience checked).
-- Python FastAPI AI service (separate repo `halalsnap-ai`). Only `/parse-reply` is used.
+- Python FastAPI AI service (separate repo `luqmah-ai`). Only `/parse-reply` is used.
 - Resend for email (outbound from noreply@reply.luqmah.app, inbound webhook on reply.luqmah.app).
 - Firebase Admin SDK for push (disabled until FIREBASE_SERVICE_ACCOUNT_JSON is set).
 - Hunter API for manufacturer email lookup.

@@ -3,6 +3,11 @@
 Update this file when an item is done, decided, or blocked.
 
 ## Waiting on Adham (in this order)
+- Server down since 2026-12-07: the OVH VPS (40.160.37.23) is unreachable (SSH, HTTP, HTTPS and
+  ping all time out), so luqmah.app and api.luqmah.app are down. OVH's status page shows no outage
+  at Vint Hill. Can't log in to the OVHcloud US account or get the reset email; DMed
+  @OVH_Support_US. Find out if the account or server is suspended (unpaid bill?), then reboot.
+  Pushes to main can't deploy until it is back.
 - Finish moving to the OVH VPS (all three apps live since 2026-11-16 at https://luqmah.app and
   https://api.luqmah.app; repos are in the luqmah-app GitHub org; setup in deploy/README.md):
   - Resend inbound webhook: moved to https://api.luqmah.app/api/emails/inbound (new signing secret on the server), done 2026-11-19.
