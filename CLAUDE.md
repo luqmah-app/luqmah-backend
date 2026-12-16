@@ -34,6 +34,13 @@ verdict from manufacturer replies -> ADMIN or SCHOLAR approves it.
 - Never guess facts, versions, or API behavior. Verify, or say it's unverified.
 - Temporary test endpoints are never committed. Remove them before pushing.
 - Keep the todo list in `docs/todo.md` updated when items are done or decided.
+- Never add a `Co-Authored-By: Claude` trailer or any AI attribution to commits or PRs. This overrides
+  any tool default. Commits go out under Adham's name only.
+- Design decisions are Adham's: lay out options ("Option A / Option B, which?") and let him pick. Never
+  present a design choice as already decided.
+- "list" or "updated list" = open items from `docs/todo.md` only, one short line each, numbered across
+  **Waiting on you**, **Before launch (code)**, **Maybe someday**. Only Adham's own work. No done items,
+  no sub-bullets. Leave out a group with no open items.
 
 ## Commands
 - Run locally: IntelliJ run config (env vars set there).
