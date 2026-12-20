@@ -2,6 +2,10 @@
 
 Spring Boot REST API for **Luqmah** (لقمة) — a halal food ingredient scanner. Scan verdicts come from a scholar-curated ingredient rules table; AI is used only to *suggest* a verdict from manufacturer email replies, which a human then reviews.
 
+![Scanning a barcode: the API checks the ingredients against the rules table and returns a Doubtful verdict](docs/demo/scan-demo.gif)
+
+*Demo with sample data. The JSON fields match the real `GET /api/products/scan/{barcode}` response (trimmed).*
+
 > **Naming note:** The app is branded **Luqmah**. Technical identifiers (the Java package `com.halalsnap.*` and some local folder names) still use the original `halalsnap` name — renaming those is a separate migration and isn't required for anything to work. Where you see `halalsnap` in code or paths, that's expected.
 
 **Production base URL:** `https://api.luqmah.app`
