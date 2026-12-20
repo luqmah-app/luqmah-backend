@@ -16,6 +16,13 @@ Update this file when an item is done, decided, or blocked.
   - Auto-deploy on push to main: GitHub Actions (tests, then SSH to deploy/deploy.sh), live 2026-11-19.
 - Set OUTREACH_AUTO_SEND=true in deploy/.env on the server when ready for real outreach emails (manual-contact first
   sends and 3-month re-asks stay off until then)
+- Make the 3 repos public (secret scan of all history done 2026-12-19: no keys, tokens, passwords
+  or filled env files). Before or right after:
+  - GitHub "Keep my email addresses private": on since 2026-12-19 (the two Gmail addresses stay in
+    old commit author info; hiding those would need a history rewrite).
+  - After going public, turn on secret scanning and push protection in each repo
+    (Settings -> Code security).
+  - Fine as is: team names in CLAUDE.md, server IP in this file (already public through DNS).
 - Later: register Luqmah as a legal entity (nonprofit or LLC; ask a lawyer/accountant). Needed to
   publish on the app stores as "Luqmah". (Main social accounts set up 2026-11-18; the rest are
   claimed and parked.)
